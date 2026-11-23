@@ -2,6 +2,11 @@
 
 基于 **2026-11-10 完整部署源码包** 拆分生成，保留原系统界面样式与交互逻辑。数据取自线上接口后做了**脱敏处理**（地址 / 电话 / 邮箱 / 柜号 / 提单号 / 订单号 / 箱号均为程序生成的模拟值），可直接公开演示。
 
+> **在线预览**：https://rojerschen0803-commits.github.io/tms-prototype/nav.html  
+> **仓库管理**：https://rojerschen0803-commits.github.io/tms-prototype/warehouse/index.html  
+> **代码仓库**：https://github.com/rojerschen0803-commits/tms-prototype
+
+
 ---
 
 ## 一、怎么打开
