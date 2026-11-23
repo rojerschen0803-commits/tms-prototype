@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<script src="../mock-data.js"></script>
+<script src="../mock-api.js"></script>
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>虾远国际 · 物流轨迹系统</title>
+<link rel="stylesheet" href="../style.css?v=4">
+<style>
+.tracking-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 900px) { .tracking-grid { grid-template-columns: 1fr; } }
+.timeline-item { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.timeline-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--primary-500); margin-top: 6px; flex-shrink: 0; }
+.timeline-dot.abnormal { background: var(--danger); }
+.timeline-content { flex: 1; }
+.timeline-time { font-size: 12px; color: var(--text-3); }
+.timeline-desc { font-size: 13px; margin-top: 2px; }
+.location-card { padding: 12px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); }
+.location-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.location-meta { font-size: 12px; color: var(--text-3); margin-top: 4px; }
+.section-title { font-size: 15px; font-weight: 500; margin-bottom: 12px; color: var(--text-1); }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <img class="brand-logo" src="../logo.png?v=2" alt="虾远国际">
+      <div class="brand-text">
+        <div class="brand-name">虾远国际</div>
+        <div class="brand-sub">物流轨迹系统</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span id="topUser" style="font-size:12px;color:var(--text-3);margin-right:8px"></span>
+      <a href="/" class="btn btn-ghost" style="font-size:12px;margin-right:6px">📦 订单管理</a>
+      <button class="btn btn-ghost" id="btnLogout" style="font-size:12px;margin-right:6px">🚪 退出</button>
+      <button class="btn btn-ghost" id="themeToggle">🌙</button>
+    </div>
+  </header>
+
+  <main style="padding: 20px; max-width: 1200px; margin: 0 auto;">
+    <!-- 异常预警 -->
+    <section style="margin-bottom: 24px;">
+      <div class="section-title">🚨 异常预警</div>
+      <div id="alertsPanel">加载中...</div>
+    </section>
+
+    <div class="tracking-grid">
+      <!-- 柜子位置总览 -->
+      <section>
+        <div class="section-title">🚢 柜子位置总览</div>
+        <div id="containersPanel">加载中...</div>
+      </section>
+
+      <!-- 订单物流时间轴 -->
+      <section>
+        <div class="section-title">📋 订单物流时间轴</div>
+        <div style="display: flex; gap: 8px; margin-bottom: 12px;">
+          <input id="orderSearch" type="text" placeholder="输入订单号查询轨迹..." style="flex:1;padding:8px 12px;border-radius:6px;border:1px solid var(--border);background:var(--surface);color:var(--text-1);">
+          <button class="btn btn-primary" id="btnSearchOrder">查询</button>
+        </div>
+        <div id="timelinePanel">请输入订单号查询</div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<div id="toast"></div>
+<script src="../tracking/app.js?v=20261110"></script>
+</body>
+</html>

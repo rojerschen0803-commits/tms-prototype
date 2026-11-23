@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<script src="mock-data.js"></script>
+<script src="mock-api.js"></script>
+
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>虾远国际 · 物流订单查询系统 - 登录</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: linear-gradient(135deg, #0f1923 0%, #1a2a3a 50%, #0d1b2a 100%);
+  min-height: 100vh; display: flex; align-items: center; justify-content: center;
+  color: #e0e6ed;
+}
+.login-card {
+  background: #1a2432; border-radius: 16px; padding: 44px 36px 36px;
+  width: 380px; max-width: 94vw;
+  box-shadow: 0 24px 64px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.04);
+}
+.login-card h1 {
+  text-align: center; font-size: 20px; font-weight: 700; margin-bottom: 6px;
+  letter-spacing: 1px;
+}
+.login-card .sub {
+  text-align: center; font-size: 12.5px; color: #6b7b8d; margin-bottom: 32px;
+}
+.form-group { margin-bottom: 18px; }
+.form-group label { display: block; font-size: 12.5px; color: #8a9bb0; margin-bottom: 6px; }
+.form-group input {
+  width: 100%; height: 44px; padding: 0 14px; border-radius: 10px;
+  border: 1px solid #2d3a4a; background: #0f1923;
+  color: #e0e6ed; font-size: 15px; outline: none; transition: border .15s;
+}
+.form-group input:focus { border-color: #3b82f6; }
+.form-group input::placeholder { color: #4a5568; }
+.btn-login {
+  width: 100%; height: 46px; border: none; border-radius: 10px;
+  background: #3b82f6; color: #fff; font-size: 15px; font-weight: 600;
+  cursor: pointer; margin-top: 6px; transition: background .15s;
+}
+.btn-login:hover { background: #2563eb; }
+.btn-login:disabled { opacity: .6; cursor: not-allowed; }
+.err-msg {
+  text-align: center; color: #f87171; font-size: 13px; margin-top: 12px;
+  min-height: 20px;
+}
+.foot { text-align: center; color: #506070; font-size: 11px; margin-top: 24px; }
+</style>
+</head>
+<body>
+<div class="login-card">
+  <h1>📦 虾远国际</h1>
+  <div class="sub">物流订单查询系统 · 部门内部</div>
+  <div class="form-group">
+    <label>账号</label>
+    <input id="username" type="text" placeholder="请输入账号" autocomplete="username">
+  </div>
+  <div class="form-group">
+    <label>密码</label>
+    <input id="password" type="password" placeholder="请输入密码" autocomplete="current-password">
+  </div>
+  <button class="btn-login" id="btnLogin" onclick="doLogin()">登 录</button>
+  <div class="err-msg" id="errMsg"></div>
+  <div class="foot">虾远物流 · 内部系统 · <a href="/peer" style="color:#92cbd9">同行登录入口</a></div>
+</div>
+
+<script>
+async function doLogin() {
+  const u = document.getElementById("username").value.trim();
+  const p = document.getElementById("password").value;
+  const err = document.getElementById("errMsg");
+  const btn = document.getElementById("btnLogin");
+  if (!u || !p) { err.textContent = "请输入账号和密码"; return; }
+  btn.disabled = true; btn.textContent = "登录中…"; err.textContent = "";
+  try {
+    const r = await fetch("/api/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: u, password: p }),
+    });
+    const d = await r.json();
+    if (!r.ok) { err.textContent = d.error || "登录失败"; return; }
+    window.location.href = "/";
+  } catch (e) { err.textContent = "网络错误，请重试"; }
+  finally { btn.disabled = false; btn.textContent = "登 录"; }
+}
+document.getElementById("password").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") doLogin();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<script src="../mock-data.js"></script>
+<script src="../mock-api.js"></script>
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>虾远国际 · 销售查询登录</title>
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<div class="login-wrap">
+  <div class="login-card">
+    <div class="login-brand">
+      <img class="logo" src="logo.png?v=2" alt="虾远国际">
+      <h1>虾远国际 · 销售查询</h1>
+      <p>物流订单进度自助查询</p>
+    </div>
+
+    <div class="form-item">
+      <label>账号</label>
+      <input type="text" id="username" class="form-input" placeholder="请输入账号" autocomplete="username">
+    </div>
+    <div class="form-item">
+      <label>密码</label>
+      <input type="password" id="password" class="form-input" placeholder="请输入密码" autocomplete="current-password">
+    </div>
+
+    <div class="error-tip" id="errTip"></div>
+
+    <button class="btn btn-primary-solid btn-block" id="btnLogin">登 录</button>
+  </div>
+</div>
+
+<script>
+const savedTheme = localStorage.getItem('theme') || 'dark';
+document.documentElement.setAttribute('data-theme', savedTheme);
+
+document.getElementById('btnLogin').addEventListener('click', doLogin);
+document.getElementById('password').addEventListener('keydown', (e) => { if (e.key === 'Enter') doLogin(); });
+
+function doLogin() {
+  const username = document.getElementById('username').value.trim();
+  const password = document.getElementById('password').value;
+  const errTip = document.getElementById('errTip');
+  errTip.textContent = '';
+  if (!username || !password) {
+    errTip.textContent = '请输入账号和密码';
+    return;
+  }
+  const btn = document.getElementById('btnLogin');
+  btn.disabled = true; btn.textContent = '登录中...';
+  fetch('/api/login', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    credentials: 'same-origin',
+    body: JSON.stringify({ username, password })
+  })
+  .then(r => r.json())
+  .then(res => {
+    if (res.error) {
+      errTip.textContent = res.error;
+      btn.disabled = false; btn.textContent = '登 录';
+      return;
+    }
+    if (res.must_change) {
+      window.location.href = '/change-password';
+    } else {
+      window.location.href = '/';
+    }
+  })
+  .catch(() => {
+    errTip.textContent = '登录失败，请稍后重试';
+    btn.disabled = false; btn.textContent = '登 录';
+  });
+}
+</script>
+</body>
+</html>

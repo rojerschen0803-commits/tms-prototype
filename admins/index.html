@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<script src="../mock-data.js"></script>
+<script src="../mock-api.js"></script>
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>虾远国际 · 管理员管理</title>
+<link rel="stylesheet" href="../style.css?v=1789200006">
+<style>
+/* 管理员管理（v15.3.8 新建）：TMS 员工账号 = users 表。一张列表 + 两个弹窗（添加 / 编辑共用一个，重置密码一个）。
+   接口 /api/admins* 只有管理员；写请求带 X-CSRF-Token（令牌随 GET /api/admins 下发）。
+   账号建好后不可改、不提供删除（停用即可）；自己那一行的角色 / 状态不能改。 */
+.wrap { margin: 0 auto; padding: 20px; }
+[hidden] { display: none !important; }
+.am-card { border: 1px solid var(--card-border); border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow); padding: 18px 20px; min-width: 0; }
+.am-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.am-toolbar h3 { margin: 0; font-size: 15px; }
+.am-toolbar .am-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.am-table-card { border: 1px solid var(--card-border); border-radius: 10px; overflow: auto; }
+table.am { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.am th, table.am td { padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--card-border); vertical-align: middle; }
+table.am th { background: var(--bg-soft); color: var(--text-2); font-weight: 600; white-space: nowrap; font-size: 12px; }
+table.am tr:last-child td { border-bottom: none; }
+table.am tr:hover td { background: var(--gray-soft); }
+table.am tr.am-off td { color: var(--text-3); }
+table.am td.col-username { font-family: var(--mono); font-size: 12px; white-space: nowrap; }
+table.am td.col-created, table.am td.col-reset { white-space: nowrap; font-size: 12px; color: var(--text-3); }
+table.am td.col-ops { white-space: nowrap; }
+table.am td.col-ops .btn { margin-right: 4px; }
+.am-self { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: 11px; line-height: 18px;
+  background: var(--bg-soft); color: var(--text-2); border: 1px solid var(--card-border); font-family: inherit; }
+.am-status { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; line-height: 20px; white-space: nowrap; }
+.am-status.on { background: var(--success-soft); color: var(--success); }
+.am-status.off { background: var(--gray-soft); color: var(--text-3); }
+.am-role { white-space: nowrap; }
+.am-role.bad { color: var(--danger); }
+.empty { padding: 28px; text-align: center; color: var(--text-3); font-size: 12px; }
+.form-msg { font-size: 12px; line-height: 1.7; border-radius: 8px; padding: 8px 12px; margin-top: 10px;
+  background: var(--success-soft); color: var(--success); }
+.form-msg.err { background: var(--danger-soft); color: var(--danger); }
+.am-pw-row { display: flex; gap: 6px; align-items: center; }
+.am-pw-row input { flex: 1; min-width: 0; font-family: var(--mono); }
+.am-pw-row .btn { flex: none; white-space: nowrap; }
+.am-target { font-size: 13px; margin-bottom: 10px; color: var(--text-2); }
+.am-target b { font-family: var(--mono); color: var(--text); }
+@media (max-width: 720px) {
+  .am-toolbar { flex-direction: column; align-items: stretch; }
+}
+</style>
+<link rel="stylesheet" href="../tms-shell.css?v=20261102">
+<script src="../tms-shell.js?v=2026110401" defer></script>
+</head>
+<body class="tms-shell">
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-text">
+        <div class="brand-sub">管理员管理</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span id="topUser" style="font-size:12px;color:var(--text-3);margin-right:8px"></span>
+      <button class="btn btn-ghost" id="btnLogout" style="font-size:12px;margin-right:6px">🚪 退出</button>
+      <button class="btn btn-ghost" id="themeToggle">🌙</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="am-card">
+      <div class="am-toolbar">
+        <h3>TMS 员工账号</h3>
+        <div class="am-actions">
+          <button class="btn btn-ghost btn-sm" id="btnRefresh" type="button">🔄 刷新</button>
+          <button class="btn btn-primary btn-sm" id="btnAdd" type="button">➕ 添加账号</button>
+        </div>
+      </div>
+      <div id="accountList" aria-live="polite"><div class="empty">加载中…</div></div>
+    </div>
+  </main>
+</div>
+
+<!-- 添加 / 编辑共用：添加时账号可填、要初始密码；编辑时账号只读、没有密码格（改密码走「重置密码」） -->
+<div class="modal-mask" id="accountMask" style="display:none">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-head">
+      <h3 id="accountTitle">添加账号</h3>
+      <button class="modal-close" id="accountClose" type="button">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-item"><label for="fUsername">账号 <i>*</i></label>
+        <input id="fUsername" type="text" maxlength="64" autocomplete="off" spellcheck="false" autocapitalize="off"></div>
+      <div class="form-item"><label for="fNickname">显示名称</label>
+        <input id="fNickname" type="text" maxlength="40" autocomplete="off"></div>
+      <div class="form-item"><label for="fRole">角色 <i>*</i></label>
+        <select id="fRole"></select></div>
+      <div class="form-item" id="fEnabledItem"><label for="fEnabled">状态</label>
+        <select id="fEnabled"><option value="1">启用</option><option value="0">停用</option></select></div>
+      <div class="form-item" id="fPasswordItem"><label for="fPassword">初始密码 <i>*</i></label>
+        <div class="am-pw-row">
+          <input id="fPassword" type="text" maxlength="128" autocomplete="new-password" spellcheck="false" autocapitalize="off">
+          <button class="btn btn-ghost btn-sm" id="fPasswordGen" type="button">🎲 随机生成</button>
+        </div></div>
+      <div id="accountMessage" class="form-msg err" role="alert" hidden></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" id="accountCancel" type="button">取消</button>
+      <button class="btn btn-primary" id="accountSave" type="button">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 重置密码 -->
+<div class="modal-mask" id="pwMask" style="display:none">
+  <div class="modal" style="max-width:460px">
+    <div class="modal-head">
+      <h3>重置密码</h3>
+      <button class="modal-close" id="pwClose" type="button">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="am-target" id="pwTarget"></div>
+      <div class="form-item"><label for="pwNew">新密码 <i>*</i></label>
+        <div class="am-pw-row">
+          <input id="pwNew" type="text" maxlength="128" autocomplete="new-password" spellcheck="false" autocapitalize="off">
+          <button class="btn btn-ghost btn-sm" id="pwGen" type="button">🎲 随机生成</button>
+          <button class="btn btn-ghost btn-sm" id="pwCopy" type="button">📋 复制</button>
+        </div></div>
+      <div id="pwMessage" class="form-msg err" role="alert" hidden></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" id="pwCancel" type="button">取消</button>
+      <button class="btn btn-primary" id="pwSave" type="button">重置密码</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<!-- 缓存串：/static 实发 no-store，这串只是兜底挡中间代理。改了 app.js 之后**必须**涨这里的版本号。 -->
+<script src="../admins/app.js?v=2026110401"></script>
+</body>
+</html>

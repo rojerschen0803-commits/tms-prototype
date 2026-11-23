@@ -1,0 +1,1067 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<script src="../mock-data.js"></script>
+<script src="../mock-api.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>虾远国际 · 仓库管理</title>
+<link rel="stylesheet" href="../style.css?v=5">
+<style>
+  /* 仓库管理（只读）：沿用 TMS 既有卡片 / 表格 / 弹窗 / chip 体系，只补页面级布局 */
+  .wrap { margin: 0 auto; padding: 20px; }
+  .wh-tabs { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+  .wh-tabs .chip .chip-count { opacity: .65; margin-left: 3px; }
+
+  .wh-filters {
+    display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: flex-end;
+    padding: 12px 14px; margin-bottom: 14px;
+    background: var(--bg); border: 1px solid var(--card-border); border-radius: 12px;
+  }
+  .wh-filters .fi { display: flex; flex-direction: column; gap: 4px; }
+  .wh-filters .fi label { font-size: 11px; color: var(--text-3); }
+  .wh-filters input[type="text"], .wh-filters input[type="date"], .wh-filters select {
+    height: 32px; padding: 0 9px; border-radius: 8px; font-size: 12.5px;
+    border: 1px solid var(--card-border); background: var(--card); color: var(--text); outline: none;
+  }
+  .wh-filters input[type="text"] { width: 210px; }
+  .wh-filters input:focus, .wh-filters select:focus { border-color: var(--primary); }
+  .wh-filters .acts { display: flex; gap: 8px; margin-left: auto; }
+
+  .wh-card {
+    background: var(--card); border: 1px solid var(--card-border);
+    border-radius: var(--radius); box-shadow: var(--shadow);
+    padding: 16px 18px; min-width: 0;
+  }
+  .wh-card + .wh-card { margin-top: 14px; }
+  .wh-card-hd { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+  .wh-card-hd h3 { font-size: 14.5px; font-weight: 700; }
+  .wh-card-hd .sub { margin-left: auto; font-size: 11.5px; color: var(--text-3); }
+  .wh-mark { width: 3px; height: 13px; border-radius: 2px; background: var(--primary); flex: none; }
+  .wh-mark.coral { background: var(--coral); }
+  .wh-mark.green { background: var(--success); }
+  .wh-mark.gray { background: var(--text-3); }
+
+  .wh-grid2 { display: grid; grid-template-columns: 1.6fr 1fr; gap: 14px; align-items: start; }
+  @media (max-width: 1180px) { .wh-grid2 { grid-template-columns: 1fr; } }
+
+  .wh-chart { display: flex; align-items: flex-end; gap: 14px; height: 168px; padding: 6px 2px 0; }
+  .wh-day { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+  .wh-bars { display: flex; align-items: flex-end; justify-content: center; gap: 4px; height: 128px; width: 100%; }
+  .wh-bar-i { width: 11px; border-radius: 4px 4px 0 0; background: var(--primary); }
+  .wh-bar-i.coral { background: var(--coral); }
+  .wh-bar-i.green { background: var(--success); }
+  .wh-day .lb { font-size: 11px; color: var(--text-3); white-space: nowrap; }
+  .wh-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 11.5px; color: var(--text-2); margin-top: 8px; }
+  .wh-legend i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; margin-right: 5px; }
+
+  .wh-dist { display: flex; flex-direction: column; gap: 10px; }
+  .wh-dist-row { display: grid; grid-template-columns: 62px minmax(0, 1fr) 78px; gap: 10px; align-items: center; font-size: 12px; }
+  .wh-dist-track { height: 9px; border-radius: 99px; background: var(--bg-soft); overflow: hidden; }
+  .wh-dist-fill { height: 100%; border-radius: 99px; background: var(--primary); }
+  .wh-dist-row .num { text-align: right; color: var(--text-2); font-variant-numeric: tabular-nums; }
+
+  .wh-table { min-width: 980px; }
+  .wh-table.wh-wide { min-width: 1280px; }
+  .wh-table.wh-wide th, .wh-table.wh-wide td { padding: 7px 4px; font-size: 12px; }
+  .wh-table.wh-wide th:last-child, .wh-table.wh-wide td:last-child { position: sticky; right: 0; background: var(--card); box-shadow: -6px 0 10px -8px rgba(15, 23, 42, .18); }
+  .wh-note { max-width: 98px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wh-trace { line-height: 1.3; max-width: 118px; }
+  .wh-trace .wh-tr-main, .wh-trace .wh-tr-sub { overflow: hidden; text-overflow: ellipsis; }
+  .wh-tr-main { font-size: 12px; color: var(--text); }
+  .wh-tr-sub { font-size: 11px; color: var(--text-3); margin-top: 2px; white-space: nowrap; }
+  .wh-table td.c, .wh-table th.c { text-align: center; }
+  .wh-link { color: var(--primary); font-weight: 600; cursor: pointer; font-family: var(--mono); }
+  .wh-link:hover { text-decoration: underline; }
+  .wh-muted { color: var(--text-3); }
+  .wh-empty-row { padding: 40px 10px; text-align: center; color: var(--text-3); font-size: 13px; }
+
+  .wh-split { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 14px; align-items: start; }
+  @media (max-width: 1000px) { .wh-split { grid-template-columns: 1fr; } }
+  .wh-wlist { display: flex; flex-direction: column; gap: 8px; }
+  .wh-witem {
+    border: 1px solid var(--card-border); border-radius: 12px; padding: 10px 12px;
+    background: var(--card); cursor: pointer; transition: border-color .15s, background .15s;
+  }
+  .wh-witem:hover { border-color: var(--primary); }
+  .wh-witem.on { border-color: var(--primary); background: var(--primary-soft); }
+  .wh-witem .l1 { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 700; }
+  .wh-witem .l1 .code { font-family: var(--mono); font-size: 11px; color: var(--text-3); font-weight: 500; }
+  .wh-witem .l2 { font-size: 11.5px; color: var(--text-3); margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wh-type { font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--primary-soft); color: var(--primary); }
+  .wh-type.partner { background: var(--warn-soft); color: var(--warn); }
+  .wh-type.store { background: var(--gray-soft); color: var(--text-2); }
+  .wh-type.virtual { background: var(--coral-soft); color: var(--coral); }
+
+  .wh-info-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+  .wh-info-grid .k { font-size: 11px; color: var(--text-3); margin-bottom: 2px; }
+  .wh-info-grid .v { font-size: 12.5px; color: var(--text); word-break: break-word; }
+  .wh-dept { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 6px; background: var(--gray-soft); color: var(--text-2); margin: 0 4px 4px 0; }
+
+  /* 抽屉 */
+  .wh-drawer-mask { position: fixed; inset: 0; background: rgba(10,14,24,.45); z-index: 120; display: none; }
+  .wh-drawer-mask.on { display: block; }
+  .wh-drawer {
+    position: fixed; top: 0; right: 0; height: 100%; width: min(460px, 94vw);
+    background: var(--card); border-left: 1px solid var(--card-border);
+    box-shadow: var(--shadow-lg); z-index: 121; display: flex; flex-direction: column;
+    transform: translateX(102%); transition: transform .22s ease;
+  }
+  .wh-drawer.on { transform: none; }
+  .wh-drawer-head { display: flex; align-items: center; gap: 10px; padding: 16px 18px; border-bottom: 1px solid var(--card-border); }
+  .wh-drawer-head h3 { font-size: 15px; flex: 1; }
+  .wh-drawer-head .x { border: none; background: none; font-size: 22px; color: var(--text-3); cursor: pointer; line-height: 1; }
+  .wh-drawer-body { flex: 1; overflow: auto; padding: 16px 18px; }
+  .wh-st-hero { border-radius: 12px; padding: 14px 16px; background: linear-gradient(135deg, var(--primary), var(--coral)); color: #fff; margin-bottom: 14px; }
+  .wh-st-hero .no { font-family: var(--mono); font-size: 16px; font-weight: 800; letter-spacing: .3px; }
+  .wh-st-hero .row { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: rgba(255,255,255,.88); }
+  .wh-st-hero .pill { background: rgba(255,255,255,.2); border-radius: 999px; padding: 1px 9px; font-size: 11.5px; font-weight: 600; }
+  .wh-tl { position: relative; margin: 4px 0 0 6px; padding-left: 16px; border-left: 2px solid var(--card-border); }
+  .wh-tl-item { position: relative; padding: 0 0 14px; }
+  .wh-tl-item:last-child { padding-bottom: 0; }
+  .wh-tl-item::before {
+    content: ""; position: absolute; left: -23px; top: 4px; width: 8px; height: 8px;
+    border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft);
+  }
+  .wh-tl-item .t1 { font-size: 12.5px; font-weight: 600; }
+  .wh-tl-item .t2 { font-size: 11.5px; color: var(--text-3); margin-top: 2px; line-height: 1.6; }
+  .wh-drawer-foot { padding: 12px 18px; border-top: 1px solid var(--card-border); display: flex; gap: 8px; justify-content: flex-end; }
+
+  /* 详情：物流轨迹 / 仓库记录 双页签 */
+  .wh-dtabs { display: flex; gap: 6px; margin: 16px 0 12px; padding-bottom: 10px; border-bottom: 1px solid var(--card-border); }
+  .wh-dtabs .chip { padding: 4px 12px; font-size: 12px; }
+  .wh-rec { border: 1px solid var(--card-border); border-radius: 11px; padding: 10px 12px; margin-bottom: 8px; background: var(--bg); }
+  .wh-rec .r1 { display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 700; }
+  .wh-rec .r1 .tm { margin-left: auto; font-family: var(--mono); font-size: 10.5px; color: var(--text-3); font-weight: 400; white-space: nowrap; }
+  .wh-rtag { font-size: 10px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--warn-soft); color: var(--warn); }
+  .wh-rec .flow { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 12.5px; color: var(--text-2); flex-wrap: wrap; }
+  .wh-rec .flow b { color: var(--text); font-weight: 700; }
+  .wh-rec .flow .ar { color: var(--primary); font-weight: 700; }
+  .wh-rec .flow .mv { margin-left: 4px; font-size: 10.5px; padding: 1px 7px; border-radius: 6px; background: var(--primary-soft); color: var(--primary); }
+  .wh-rec .meta { font-size: 11.5px; color: var(--text-3); margin-top: 7px; line-height: 1.6; }
+
+  /* 查看弹窗 */
+  .wh-dlg-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; margin-bottom: 14px; }
+  .wh-dlg-grid .k { font-size: 11px; color: var(--text-3); margin-bottom: 2px; }
+  .wh-dlg-grid .v { font-size: 12.5px; }
+  .wh-dlg-grid .full { grid-column: 1 / -1; }
+  .wh-head { display: flex; align-items: baseline; gap: 10px; margin: 2px 0 14px; }
+  .wh-head h1 { margin: 0; font-size: 17px; font-weight: 700; color: var(--text-1); letter-spacing: .3px; }
+  .wh-head-sub { font-size: 12px; color: var(--text-3); }
+  .wh-head-sub b { color: var(--text-2); font-weight: 600; }
+  .wh-flowline { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; margin-bottom: 12px; }
+  .wh-flowline .ar { color: var(--primary); }
+</style>
+<link rel="stylesheet" href="../tms-shell.css?v=2026110202" />
+<script src="../tms-shell.js?v=20261110" defer></script>
+</head>
+<body class="tms-shell">
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-text">
+          <div class="brand-sub">仓库管理</div>
+        </div>
+      </div>
+      <div class="top-actions">
+        <span id="topUser" style="font-size: 12px; color: var(--text-3); margin-right: 8px"></span>
+        <button class="btn btn-ghost" id="btnLogout" style="font-size: 12px; margin-right: 6px">🚪 退出</button>
+        <button class="btn btn-ghost" id="themeToggle">🌙</button>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <div class="wh-head">
+        <h1 id="viewTitle">仓库包裹</h1>
+        <span class="wh-head-sub" id="viewSub"></span>
+      </div>
+
+      <section id="view-pkgs">
+        <div class="wh-tabs" id="pkgTabs" role="tablist" aria-label="包裹状态" style="margin-bottom: 12px"></div>
+        <div class="wh-filters">
+          <div class="fi"><label>关键词</label><input type="text" id="pkKw" placeholder="搜索包裹订单号 / 发运单号 / 客户ID" style="width: 250px" /></div>
+          <div class="fi"><label>状态</label>
+            <select id="pkSt"><option value="all">全部状态</option>
+              <option>待入库</option><option>已入库</option><option>移仓中</option>
+              <option>待发货</option><option>发货中</option><option>已完成</option><option>异常件</option>
+            </select>
+          </div>
+          <div class="fi"><label>类型</label><select id="pkType"><option value="all">全部类型</option><option>散包</option><option>整票</option></select></div>
+          <div class="fi"><label>所在仓库</label><select id="pkWh"><option value="all">全部仓库</option></select></div>
+          <div class="fi"><label id="pkDateLabel">更新时间从</label><input type="date" id="pkD1" /></div>
+          <div class="fi"><label>至</label><input type="date" id="pkD2" /></div>
+          <div class="acts">
+            <button class="btn btn-ghost" data-export="1">导出</button>
+            <button class="btn btn-primary-solid" data-query="pk">查询</button>
+            <button class="btn btn-ghost" data-reset="pk">重置</button>
+          </div>
+        </div>
+        <div class="wh-card">
+          <div class="order-table-wrap" style="box-shadow: none; border: none">
+            <table class="order-table wh-table wh-wide">
+              <thead id="pkHead"></thead>
+              <tbody id="pkgBody"></tbody>
+            </table>
+          </div>
+          <div class="wh-muted" id="pkgSum" style="font-size: 11.5px; margin-top: 10px"></div>
+        </div>
+      </section>
+
+      <section id="view-moves" hidden>
+        <div class="wh-filters">
+          <div class="fi"><label>关键词</label><input type="text" id="mvKw" placeholder="搜索移仓编号 / 客户ID" style="width: 230px" /></div>
+          <div class="fi"><label>类型</label><select id="mvPkgType"><option value="all">全部类型</option><option>散包</option><option>整票</option></select></div>
+          <div class="fi"><label>移仓类型</label><select id="mvType"><option value="all">全部移仓类型</option><option>中转移仓</option><option>退件移仓</option></select></div>
+          <div class="fi"><label>起运仓</label><select id="mvFrom"><option value="all">全部起运仓</option></select></div>
+          <div class="fi"><label>目的仓</label><select id="mvTo"><option value="all">全部目的仓</option></select></div>
+          <div class="fi"><label>移仓时间从</label><input type="date" id="mvD1" /></div>
+          <div class="fi"><label>至</label><input type="date" id="mvD2" /></div>
+          <div class="acts">
+            <button class="btn btn-ghost" data-export="1">导出</button>
+            <button class="btn btn-primary-solid" data-query="mv">查询</button>
+            <button class="btn btn-ghost" data-reset="mv">重置</button>
+          </div>
+        </div>
+        <div class="wh-card">
+          <div class="wh-tabs" style="margin-bottom: 12px" id="moveTabs"></div>
+          <div class="order-table-wrap" style="box-shadow: none; border: none">
+            <table class="order-table wh-table wh-wide">
+              <thead>
+                <tr>
+                  <th>移仓包裹订单号</th><th>类型</th><th class="c">包裹数</th><th class="c">箱数</th><th>客户ID</th>
+                  <th>状态</th><th>起运仓</th><th>目的仓</th><th>移仓类型</th><th>移仓编号</th>
+                  <th>最新轨迹</th><th>操作人</th><th>移仓时间</th><th>备注</th><th class="c">操作</th>
+                </tr>
+              </thead>
+              <tbody id="moveBody"></tbody>
+            </table>
+          </div>
+          <div class="wh-muted" id="moveSum" style="font-size: 11.5px; margin-top: 10px"></div>
+        </div>
+      </section>
+
+      <section id="view-rounds" hidden>
+        <div class="wh-filters">
+          <div class="fi"><label>关键词</label><input type="text" id="rdKw" placeholder="搜索移仓编号 / 起运仓 / 目的仓" style="width: 260px" /></div>
+          <div class="fi" id="rdMtypeWrap"><label>移仓类型</label><select id="rdType"><option value="all">全部移仓类型</option><option>中转移仓</option><option>退件移仓</option></select></div>
+          <div class="fi"><label>状态</label><select id="rdSt"><option value="all">全部状态</option><option>运输中</option><option>已签收</option></select></div>
+          <div class="fi"><label>时间从</label><input type="date" id="rdD1" /></div>
+          <div class="fi"><label>至</label><input type="date" id="rdD2" /></div>
+          <div class="acts">
+            <button class="btn btn-ghost" data-export="1">导出</button>
+            <button class="btn btn-primary-solid" data-query="rd">查询</button>
+            <button class="btn btn-ghost" data-reset="rd">重置</button>
+          </div>
+        </div>
+        <div class="wh-tabs" id="roundTabs" style="margin-bottom: 12px"></div>
+        <div class="stats" id="rdKpis"></div>
+        <div class="wh-card">
+          <div class="order-table-wrap" style="box-shadow: none; border: none">
+            <table class="order-table wh-table wh-wide">
+              <thead id="rdHead"></thead>
+              <tbody id="rdBody"></tbody>
+            </table>
+          </div>
+          <div class="wh-muted" id="rdSub" style="font-size: 11.5px; margin-top: 10px"></div>
+        </div>
+      </section>
+
+      <section id="view-whs" hidden>
+        <div class="wh-filters">
+          <div class="fi"><label>关键词</label><input type="text" id="whKw" placeholder="仓库名称 / 编码 / 负责人 / 城市" /></div>
+          <div class="fi"><label>仓库类型</label><select id="whType"><option value="all">全部类型</option><option>自营仓</option><option>合作仓</option><option>门店</option><option>虚拟仓</option></select></div>
+          <div class="fi"><label>启用状态</label><select id="whEnabled"><option value="all">全部状态</option><option value="on">启用中</option><option value="off">已停用</option></select></div>
+          <div class="acts">
+            <button class="btn btn-primary-solid" data-query="wh">查询</button>
+            <button class="btn btn-ghost" data-reset="wh">重置</button>
+          </div>
+        </div>
+        <div class="wh-split">
+          <div class="wh-card">
+            <div class="wh-card-hd"><span class="wh-mark"></span><h3>仓库</h3><span class="sub" id="whCount"></span></div>
+            <div class="wh-wlist" id="whList"></div>
+          </div>
+          <div class="wh-card" id="whDetail"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 移仓单查看 -->
+  <div class="modal-mask" id="moveDlg" style="display: none">
+    <div class="modal wide">
+      <div class="modal-head"><h3 id="moveDlgTitle">移仓单</h3><button class="modal-close" type="button" data-close="moveDlg">×</button></div>
+      <div class="modal-body" id="moveDlgBody"></div>
+      <div class="modal-foot"><button class="btn btn-ghost" type="button" data-close="moveDlg">关闭</button></div>
+    </div>
+  </div>
+
+  <!-- 班次查看 -->
+  <div class="modal-mask" id="roundDlg" style="display: none">
+    <div class="modal">
+      <div class="modal-head"><h3 id="roundDlgTitle">班次明细</h3><button class="modal-close" type="button" data-close="roundDlg">×</button></div>
+      <div class="modal-body" id="roundDlgBody"></div>
+      <div class="modal-foot"><button class="btn btn-ghost" type="button" data-close="roundDlg">关闭</button></div>
+    </div>
+  </div>
+
+  <!-- 包裹详情抽屉 -->
+  <div class="wh-drawer-mask" id="pkgMask"></div>
+  <aside class="wh-drawer" id="pkgDrawer" aria-label="包裹详情">
+    <div class="wh-drawer-head"><h3>包裹明细</h3><button class="x" type="button" id="pkgClose">×</button></div>
+    <div class="wh-drawer-body" id="pkgDrawerBody"></div>
+    <div class="wh-drawer-foot"><button class="btn btn-ghost" type="button" id="pkgClose2">关闭</button></div>
+  </aside>
+
+  <div id="toast"></div>
+
+<script>
+/* ================= 数据 ================= */
+const WAREHOUSES = [
+  { name: '青源仓', code: 'QY', type: '自营仓', prov: '广东省', city: '深圳市', addr: 'Avenida Demostración 37, 7º', owner: '廖晓杰', depts: ['仓储部', '操作部'], enabled: true },
+  { name: '派力仓', code: 'PL', type: '合作仓', prov: '广东省', city: '深圳市', addr: 'Calle Muestra 108, 9º', owner: '陈志强', depts: ['仓储部'], enabled: true },
+  { name: '银羽仓', code: 'YY', type: '自营仓', prov: '广东省', city: '东莞市', addr: 'Avenida Demostración 117, 9º', owner: '李海峰', depts: ['仓储部', '质检部'], enabled: true },
+  { name: '福永仓', code: 'FY', type: '合作仓', prov: '广东省', city: '深圳市', addr: 'Calle Muestra 18, 9º', owner: '王敏', depts: ['操作部'], enabled: true },
+  { name: '西安仓', code: 'XA', type: '门店', prov: '陕西省', city: '西安市', addr: 'Calle Ejemplo 6, 6º', owner: '赵磊', depts: ['门店运营'], enabled: true },
+  { name: '广州门店', code: 'GZ', type: '门店', prov: '广东省', city: '广州市', addr: 'Avenida Demostración 7, 4º', owner: '周婷', depts: ['门店运营'], enabled: false }
+];
+
+const STAFF = {
+  '青源仓': [
+    { name: '张伟', no: 'PDA-07', role: '收货员', dept: '仓储部', phone: '138****2201', status: '在职', joined: '2024-03-11' },
+    { name: '廖晓杰', no: 'QY-01', role: '仓库负责人', dept: '仓储部', phone: '139****8832', status: '在职', joined: '2022-08-01' },
+    { name: '邓丽', no: 'QY-06', role: '打单员', dept: '操作部', phone: '137****5510', status: '在职', joined: '2025-01-06' }
+  ],
+  '派力仓': [
+    { name: '陈志强', no: 'PL-01', role: '仓库负责人', dept: '仓储部', phone: '136****7741', status: '在职', joined: '2023-05-20' },
+    { name: '刘洋', no: 'PL-04', role: '收货员', dept: '仓储部', phone: '135****6620', status: '在职', joined: '2025-07-14' }
+  ],
+  '银羽仓': [
+    { name: '李海峰', no: 'YY-01', role: '仓库负责人', dept: '仓储部', phone: '138****3390', status: '在职', joined: '2021-11-02' },
+    { name: '吴倩', no: 'YY-05', role: '质检员', dept: '质检部', phone: '139****1128', status: '在职', joined: '2024-09-09' }
+  ],
+  '福永仓': [{ name: '王敏', no: 'FY-01', role: '仓库负责人', dept: '操作部', phone: '137****4402', status: '在职', joined: '2023-02-17' }],
+  '西安仓': [
+    { name: '赵磊', no: 'XA-01', role: '门店负责人', dept: '门店运营', phone: '136****9013', status: '在职', joined: '2024-06-03' },
+    { name: '孙悦', no: 'XA-03', role: '收货员', dept: '门店运营', phone: '135****2276', status: '在职', joined: '2025-03-21' }
+  ],
+  '广州门店': [{ name: '周婷', no: 'GZ-01', role: '门店负责人', dept: '门店运营', phone: '138****7788', status: '在职', joined: '2025-04-08' }]
+};
+
+const PKGS = [
+  { no: 'XY202600104', cid: 'IX100238', type: '整票', qty: '3 箱', st: '已入库', wh: '青源仓', loc: 'A-01-01', moveNo: '', tm: '2026-11-20 09:12', trace: [['2026-11-20 09:12', '青源仓', '扫码入库', '自动落位 A-01-01，操作人 张伟'], ['2026-11-19 18:40', '青源仓', '预报入库', '发运单号 SF20261119008，客户 IX100238']] },
+  { no: '332853743', cid: 'IX100611', type: '散包', qty: '1 件', st: '已入库', wh: '青源仓', loc: 'A-01-02', moveNo: '', tm: '2026-11-20 09:31', trace: [['2026-11-20 09:31', '青源仓', '扫码入库', '自动落位 A-01-02，操作人 张伟']] },
+  { no: '332855122', cid: 'IX100611', type: '散包', qty: '1 件', st: '已入库', wh: '青源仓', loc: 'A-01-03', moveNo: '', tm: '2026-11-20 09:33', trace: [['2026-11-20 09:33', '青源仓', '扫码入库', '自动落位 A-01-03，操作人 张伟']] },
+  { no: '332856501', cid: 'IX100702', type: '散包', qty: '1 件', st: '已入库', wh: '青源仓', loc: 'A-01-04', moveNo: '', tm: '2026-11-20 10:02', trace: [['2026-11-20 10:02', '青源仓', '扫码入库', '自动落位 A-01-04，操作人 邓丽']] },
+  { no: 'XY202600112', cid: 'IX100905', type: '整票', qty: '2 箱', st: '已入库', wh: '西安仓', loc: 'B-02-01', moveNo: '', tm: '2026-11-19 15:22', trace: [['2026-11-19 15:22', '西安仓', '目的仓签收入库', '移仓单 MY20261116004 完成，货位 B-02-01']] },
+  { no: '332860638', cid: 'IX100905', type: '散包', qty: '1 件', st: '已入库', wh: '西安仓', loc: 'B-02-02', moveNo: '', tm: '2026-11-19 15:24', trace: [['2026-11-19 15:24', '西安仓', '目的仓签收入库', '移仓单 MY20261116004 完成，货位 B-02-02']] },
+  { no: '332862017', cid: 'IX101033', type: '散包', qty: '1 件', st: '已入库', wh: '派力仓', loc: 'C-01-01', moveNo: '', tm: '2026-11-18 11:08', trace: [['2026-11-18 11:08', '派力仓', '扫码入库', '自动落位 C-01-01']] },
+  { no: '332848227', cid: 'IX101101', type: '散包', qty: '1 件', st: '已入库', wh: '派力仓', loc: 'C-01-02', moveNo: '', tm: '2026-11-18 11:12', trace: [['2026-11-18 11:12', '派力仓', '扫码入库', '自动落位 C-01-02']] },
+  { no: '332900001', cid: 'IX101220', type: '散包', qty: '1 件', st: '待入库', wh: '青源仓', loc: '', moveNo: '', tm: '2026-11-20 08:50', trace: [['2026-11-20 08:50', '青源仓', '预报入库', '客户 IX101220 预报，等待到仓']] },
+  { no: '332900002', cid: 'IX101220', type: '散包', qty: '1 件', st: '待入库', wh: '青源仓', loc: '', moveNo: '', tm: '2026-11-20 08:52', trace: [['2026-11-20 08:52', '青源仓', '预报入库', '客户 IX101220 预报，等待到仓']] },
+  { no: '332900003', cid: 'IX101318', type: '整票', qty: '2 箱', st: '待入库', wh: '青源仓', loc: '', moveNo: '', tm: '2026-11-20 09:05', trace: [['2026-11-20 09:05', '青源仓', '预报入库', '整票两箱，等待到仓']] },
+  { no: '332900011', cid: 'IX101402', type: '散包', qty: '1 件', st: '待入库', wh: '派力仓', loc: '', moveNo: '', tm: '2026-11-20 09:40', trace: [['2026-11-20 09:40', '派力仓', '预报入库', '等待到仓']] },
+  { no: '332900012', cid: 'IX101455', type: '散包', qty: '1 件', st: '待入库', wh: '银羽仓', loc: '', moveNo: '', tm: '2026-11-20 10:11', trace: [['2026-11-20 10:11', '银羽仓', '预报入库', '等待到仓']] },
+  { no: '332955101', cid: 'IX100238', type: '散包', qty: '1 件', st: '移仓中', from: '青源仓', to: '西安仓', wh: '西安仓', loc: '', moveNo: 'MY20261118001', tm: '2026-11-18 10:20', eta: '2026-11-21 18:00', trace: [['2026-11-18 10:20', '青源仓', '发起移仓 → 西安仓', '移仓单 MY20261118001，批量 3 件，中转移仓']] },
+  { no: '332955102', cid: 'IX100238', type: '散包', qty: '1 件', st: '移仓中', from: '青源仓', to: '西安仓', wh: '西安仓', loc: '', moveNo: 'MY20261118001', tm: '2026-11-18 10:20', eta: '2026-11-21 18:00', trace: [['2026-11-18 10:20', '青源仓', '发起移仓 → 西安仓', '移仓单 MY20261118001，批量 3 件，中转移仓']] },
+  { no: '332955103', cid: 'IX100238', type: '整票', qty: '2 箱', st: '移仓中', from: '青源仓', to: '西安仓', wh: '西安仓', loc: '', moveNo: 'MY20261118001', tm: '2026-11-18 10:20', eta: '2026-11-21 18:00', trace: [['2026-11-18 10:20', '青源仓', '发起移仓 → 西安仓', '移仓单 MY20261118001，批量 3 件，中转移仓']] },
+  { no: '332955111', cid: 'IX100611', type: '散包', qty: '1 件', st: '移仓中', from: '派力仓', to: '青源仓', wh: '青源仓', loc: '', moveNo: 'MY20261118002', tm: '2026-11-18 16:40', eta: '2026-11-21 12:00', trace: [['2026-11-18 16:40', '派力仓', '发起移仓 → 青源仓', '移仓单 MY20261118002，批量 2 件，中转移仓']] },
+  { no: '332955151', cid: 'IX100611', type: '散包', qty: '1 件', st: '移仓中', from: '派力仓', to: '青源仓', wh: '青源仓', loc: '', moveNo: 'MY20261118002', tm: '2026-11-18 16:40', eta: '2026-11-21 12:00', trace: [['2026-11-18 16:40', '派力仓', '发起移仓 → 青源仓', '移仓单 MY20261118002，批量 2 件，中转移仓']] },
+  { no: 'XY202600201', cid: 'IX101520', type: '整票', qty: '2 箱', st: '待发货', wh: '青源仓', loc: 'D-01-01', moveNo: '', tm: '2026-11-20 11:20', trace: [['2026-11-20 11:20', '青源仓', '集包侧打包完成', '包裹转入待发货，等待出库发运']] },
+  { no: '332960001', cid: 'IX101533', type: '散包', qty: '1 件', st: '待发货', wh: '青源仓', loc: 'D-01-02', moveNo: '', tm: '2026-11-20 11:26', trace: [['2026-11-20 11:26', '青源仓', '集包侧打包完成', '包裹转入待发货']] },
+  { no: '332970001', cid: 'IX100388', type: '散包', qty: '1 件', st: '已完成', wh: '青源仓', loc: 'E-01-01', moveNo: '', tm: '2026-11-15 14:02', trace: [['2026-11-17 09:30', '青源仓', '出库发运', '渠道 西葡普货，运单号 SF778812'], ['2026-11-15 14:02', '青源仓', '扫码入库', '自动落位 E-01-01']] },
+  { no: '332980001', cid: 'IX101566', type: '散包', qty: '1 件', st: '异常件', wh: '派力仓', loc: '', moveNo: '', tm: '2026-11-19 16:45', trace: [['2026-11-19 16:45', '派力仓', '异常上报 · 包装破损', '等待客户确认处理方式']] }
+];
+
+/* 仓库记录：跨仓流转留痕（发起移仓 / 目的仓签收 / 转运退回），与物流轨迹分开展示 */
+const WR = {
+  '332955101': [{ tm: '2026-11-18 10:20', type: '发起移仓', from: '青源仓', to: '西安仓', moveNo: 'MY20261118001', operator: '张伟', reason: '库存调整', remark: '批量 3 件 · 中转移仓 · 预计 11-21 到达', st: '在途' }],
+  '332955102': [{ tm: '2026-11-18 10:20', type: '发起移仓', from: '青源仓', to: '西安仓', moveNo: 'MY20261118001', operator: '张伟', reason: '库存调整', remark: '批量 3 件 · 中转移仓 · 预计 11-21 到达', st: '在途' }],
+  '332955103': [{ tm: '2026-11-18 10:20', type: '发起移仓', from: '青源仓', to: '西安仓', moveNo: 'MY20261118001', operator: '张伟', reason: '库存调整', remark: '批量 3 件 · 中转移仓 · 整票 2 箱', st: '在途' }],
+  '332955111': [{ tm: '2026-11-18 16:40', type: '发起移仓', from: '派力仓', to: '青源仓', moveNo: 'MY20261118002', operator: '刘洋', reason: '线路调拨', remark: '批量 2 件 · 中转移仓', st: '在途' }],
+  '332955151': [{ tm: '2026-11-18 16:40', type: '发起移仓', from: '派力仓', to: '青源仓', moveNo: 'MY20261118002', operator: '刘洋', reason: '线路调拨', remark: '批量 2 件 · 中转移仓', st: '在途' }],
+  'XY202600112': [
+    { tm: '2026-11-19 15:22', type: '目的仓签收', from: '青源仓', to: '西安仓', moveNo: 'MY20261116004', operator: '赵磊', reason: '', remark: '签收入库，货位 B-02-01，移仓单闭环', st: '已签收' },
+    { tm: '2026-11-16 14:30', type: '发起移仓', from: '青源仓', to: '西安仓', moveNo: 'MY20261116004', operator: '张伟', reason: '客户要求', remark: '批量 2 件 · 中转移仓 · 整票 2 箱', st: '已完成' }
+  ],
+  '332860638': [
+    { tm: '2026-11-19 15:24', type: '目的仓签收', from: '青源仓', to: '西安仓', moveNo: 'MY20261116004', operator: '赵磊', reason: '', remark: '签收入库，货位 B-02-02', st: '已签收' },
+    { tm: '2026-11-16 14:30', type: '发起移仓', from: '青源仓', to: '西安仓', moveNo: 'MY20261116004', operator: '张伟', reason: '客户要求', remark: '批量 2 件 · 中转移仓', st: '已完成' }
+  ],
+  '332862017': [
+    { tm: '2026-11-18 11:08', type: '目的仓签收', from: '青源仓', to: '派力仓', moveNo: 'MY20261117003', operator: '陈志强', reason: '', remark: '签收入库，货位 C-01-01', st: '已签收' },
+    { tm: '2026-11-17 09:05', type: '发起移仓', from: '青源仓', to: '派力仓', moveNo: 'MY20261117003', operator: '张伟', reason: '线路调拨', remark: '批量 5 件 · 中转移仓', st: '已完成' }
+  ],
+  '332848227': [
+    { tm: '2026-11-18 11:12', type: '目的仓签收', from: '青源仓', to: '派力仓', moveNo: 'MY20261117003', operator: '陈志强', reason: '', remark: '签收入库，货位 C-01-02', st: '已签收' },
+    { tm: '2026-11-17 09:05', type: '发起移仓', from: '青源仓', to: '派力仓', moveNo: 'MY20261117003', operator: '张伟', reason: '线路调拨', remark: '批量 5 件 · 中转移仓', st: '已完成' }
+  ]
+};
+PKGS.forEach(p => { if (WR[p.no]) p.wr = WR[p.no].slice(); });
+
+const MOVES = [
+  { no: 'MY20261118001', count: 3, from: '青源仓', to: '西安仓', type: '中转移仓', tm: '2026-11-18 10:20', eta: '2026-11-21 18:00', st: '待签收' },
+  { no: 'MY20261118002', count: 2, from: '派力仓', to: '青源仓', type: '中转移仓', tm: '2026-11-18 16:40', eta: '2026-11-21 12:00', st: '待签收' },
+  { no: 'MY20261117003', count: 5, from: '青源仓', to: '派力仓', type: '中转移仓', tm: '2026-11-17 09:05', eta: '2026-11-19 18:00', st: '已签收' },
+  { no: 'MY20261116004', count: 2, from: '青源仓', to: '西安仓', type: '中转移仓', tm: '2026-11-16 14:30', eta: '2026-11-19 12:00', st: '已签收' },
+  { no: 'MY20261115005', count: 4, from: '福永仓', to: '银羽仓', type: '退件移仓', tm: '2026-11-15 11:10', eta: '2026-11-18 18:00', st: '已签收' }
+];
+
+const ROUNDS = [
+  { no: 'BC20261120001', type: '发运班次', from: '青源仓', to: '西安仓', date: '2026-11-20', orders: 18, pkgs: 26, boxes: 9, st: '进行中' },
+  { no: 'BC20261119002', type: '移仓班次', from: '派力仓', to: '青源仓', date: '2026-11-19', orders: 9, pkgs: 12, boxes: 4, st: '已完成' },
+  { no: 'BC20261119001', type: '预报班次', from: '青源仓', to: '派力仓', date: '2026-11-19', orders: 6, pkgs: 6, boxes: 2, st: '已完成' },
+  { no: 'BC20261118003', type: '发运班次', from: '福永仓', to: '银羽仓', date: '2026-11-18', orders: 22, pkgs: 31, boxes: 11, st: '已完成' },
+  { no: 'BC20261118002', type: '移仓班次', from: '西安仓', to: '青源仓', date: '2026-11-18', orders: 4, pkgs: 5, boxes: 2, st: '已取消' }
+];
+
+const TREND = [
+  { d: '11-14', in: 26, move: 12, sign: 9 },
+  { d: '11-15', in: 34, move: 18, sign: 14 },
+  { d: '11-16', in: 21, move: 9, sign: 11 },
+  { d: '11-17', in: 41, move: 22, sign: 18 },
+  { d: '11-18', in: 38, move: 27, sign: 21 },
+  { d: '11-19', in: 29, move: 15, sign: 17 },
+  { d: '11-20', in: 32, move: 11, sign: 12 }
+];
+
+/* ================= 状态 ================= */
+const ST_CLASS = {
+  '待入库': 'status-pending', '已入库': 'status-online', '移仓中': 'status-transit',
+  '待发货': 'status-released', '发货中': 'status-intransit', '已完成': 'status-delivered',
+  '异常件': 'status-abnormal', '已签收': 'status-online', '已退回': 'status-clearing',
+  '待签收': 'status-transit', '运输中': 'status-transit', '进行中': 'status-transit', '已取消': 'status-pending'
+};
+const TABS = ['pkgs', 'moves', 'rounds', 'whs'];
+let curView = 'pkgs';
+let moveTab = '待签收';
+let rdTab = 'move';
+let curWh = '青源仓';
+let dtNo = null;
+let dtTab = 'trace';
+
+/* 筛选条件：点「查询」才生效，重置恢复默认 */
+const F = {
+  pk: { kw: '', st: 'all', type: 'all', wh: 'all', d1: '', d2: '' },
+  mv: { kw: '', type: 'all', mtype: 'all', from: 'all', to: 'all', d1: '', d2: '' },
+  rd: { kw: '', mtype: 'all', st: 'all', d1: '', d2: '' },
+  wh: { kw: '', type: 'all', enabled: 'all' }
+};
+
+/* ================= 工具 ================= */
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const tag = st => `<span class="status-tag ${ST_CLASS[st] || 'status-pending'}"><span class="dot"></span>${esc(st)}</span>`;
+const findPkg = no => PKGS.find(p => p.no === no);
+const findMove = no => MOVES.find(m => m.no === no);
+const findRound = no => ROUNDS.find(r => r.no === no);
+const val = id => ($('#' + id).value || '').trim();
+const dayOf = tm => String(tm || '').slice(0, 10);
+const inRange = (tm, d1, d2) => {
+  const d = dayOf(tm);
+  if (d1 && d < d1) return false;
+  if (d2 && d > d2) return false;
+  return true;
+};
+function typeBadge(t) {
+  return t === '合作仓' ? 'partner' : t === '门店' ? 'store' : t === '虚拟仓' ? 'virtual' : '';
+}
+function emptyRow(cols, text) {
+  return `<tr><td colspan="${cols}"><div class="wh-empty-row">${esc(text)}</div></td></tr>`;
+}
+
+/* ================= 派生字段（对齐智体原型的列口径） ================= */
+const OPS = ['张伟', '李娜', '王强', '赵敏', '陈晨'];
+function hv(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 9973; return h; }
+function opOf(key) { return OPS[hv(key) % OPS.length]; }
+function qtyNum(p) { const n = parseInt(String(p.qty || '').replace(/[^\d]/g, ''), 10); return n > 0 ? n : 1; }
+/* 整票：一票多箱 → 包裹数 1、箱数 = 件数；散包：包裹数 = 件数、两件以上按 1 箱 */
+function pkgParcels(p) { return p.type === '整票' ? 1 : qtyNum(p); }
+function pkgBoxes(p) { return p.type === '整票' ? qtyNum(p) : (qtyNum(p) >= 2 ? 1 : 0); }
+function tnOf(p) {
+  const hit = ((p.trace || []).map(t => t[3] || '').join(' ')).match(/\b(SF|YT|YD|ZT)\d{8,}\b/);
+  if (hit) return hit[0];
+  const pre = p.st === '待入库' ? 'YT' : (p.st === '已入库' ? 'SF' : (p.st === '待发货' || p.st === '发货中' ? 'YD' : 'ZT'));
+  return pre + '2611046' + String(100000 + (hv(p.no) % 800000));
+}
+function fcTmOf(p) {
+  const t = (p.trace || []).find(x => x[2] === '预报入库');
+  return t ? t[0] : p.tm;
+}
+function opOfPkg(p) {
+  const d = (p.trace && p.trace[0] && p.trace[0][3]) || '';
+  const m = d.match(/操作人\s*([^\s，,]+)/);
+  return m ? m[1] : opOf(p.no);
+}
+const PKG_REMARK = {
+  '待入库': ['到仓待扫描登记', '—', '客户要求加固包装'],
+  '已入库': ['—', '中转仓，优先安排移仓', '客户要求加固包装，已备注仓库'],
+  '移仓中': ['在途运输，客户已告知时效', '客户加急'],
+  '待发货': ['已装车出库，未发货', '法国专线，带电产品'],
+  '发货中': ['—', '已交付承运商'],
+  '已完成': ['流程结束，资料已归档'],
+  '异常件': ['外箱破损，待客户确认']
+};
+function remarkOf(p) { const arr = PKG_REMARK[p.st] || ['—']; return arr[hv(p.no) % arr.length]; }
+function traceCell(time, wh, main) {
+  return `<div class="wh-trace"><div class="wh-tr-main">${esc(main)}</div><div class="wh-tr-sub">${esc(time)} · ${esc(wh || '—')}</div></div>`;
+}
+function latestTraceOf(p) {
+  const t = (p.trace || [])[0];
+  if (!t) return traceCell(p.tm, p.wh, p.st);
+  return traceCell(t[0], t[1], t[2] || p.st);
+}
+
+/* ================= 仓库包裹 ================= */
+function pkgFiltered() {
+  const f = F.pk;
+  return PKGS.filter(p => {
+    if (f.st !== 'all' && p.st !== f.st) return false;
+    if (f.type !== 'all' && p.type !== f.type) return false;
+    if (f.wh !== 'all' && p.wh !== f.wh && p.from !== f.wh) return false;
+    const dateField = f.st === '待入库' ? fcTmOf(p) : p.tm;
+    if (!inRange(dateField, f.d1, f.d2)) return false;
+    if (f.kw) {
+      const hay = `${p.no} ${p.cid} ${p.loc || ''} ${p.wh} ${p.from || ''} ${p.to || ''} ${tnOf(p)}`.toLowerCase();
+      if (!hay.includes(f.kw.toLowerCase())) return false;
+    }
+    return true;
+  });
+}
+/* 列口径随状态 tab 变化，与智体原型一致 */
+function pkgColDef(st) {
+  return {
+    noLabel: st === '待入库' ? '预报包裹订单号' : '包裹订单号',
+    whLabel: st === '待入库' ? '预报仓库' : (st === '移仓中' ? '起运仓' : '所在仓库'),
+    showTo: st === '移仓中',
+    showMt: st === '移仓中',
+    showLoc: st === '已入库',
+    tnLabel: st === '移仓中' ? '移仓编号' : '发运单号',
+    showFc: st === 'all' || st === '待入库' || st === '已入库',
+    timeLabel: st === '待入库' ? '' : (st === '已入库' ? '入库时间' : (st === '移仓中' ? '移仓时间' : '更新时间'))
+  };
+}
+function renderPkgs() {
+  /* 状态 tab 行：全部 / 待入库 / 已入库 / 移仓中 / 待发货 / 发货中 / 已完成 / 异常件 */
+  const pkgTabs = ['全部', '待入库', '已入库', '移仓中', '待发货', '发货中', '已完成', '异常件'];
+  const curSt = (F.pk && F.pk.st) || 'all';
+  const tabsEl = $('#pkgTabs');
+  if (tabsEl) {
+    tabsEl.innerHTML = pkgTabs.map(t => {
+      const key = t === '全部' ? 'all' : t;
+      const n = key === 'all' ? PKGS.length : PKGS.filter(p => p.st === key).length;
+      return `<button type="button" class="chip ${curSt === key ? 'active' : ''}" role="tab" aria-selected="${curSt === key}" data-ptab="${key}">${t}<span class="chip-count"> ${n}</span></button>`;
+    }).join('');
+  }
+
+  /* 日期筛选标签随状态 tab 变化：待入库=预报时间、已入库=入库时间、移仓中=移仓时间、其余=更新时间 */
+  const DATE_LABEL = { '待入库': '预报时间从', '已入库': '入库时间从', '移仓中': '移仓时间从' };
+  const dateLab = $('#pkDateLabel');
+  if (dateLab) dateLab.textContent = DATE_LABEL[curSt] || '更新时间从';
+
+  const c = pkgColDef(curSt);
+  const head = [`<tr><th>${c.noLabel}</th><th>类型</th><th class="c">包裹数</th><th class="c">箱数</th><th>客户ID</th><th>状态</th><th>${c.whLabel}</th>`];
+  if (c.showTo) head.push('<th>目的仓</th>');
+  if (c.showMt) head.push('<th>移仓类型</th>');
+  if (c.showLoc) head.push('<th>货位</th>');
+  head.push(`<th>${c.tnLabel}</th><th>最新轨迹</th>`);
+  if (c.showFc) head.push('<th>预报时间</th>');
+  head.push('<th>操作人</th>');
+  if (c.timeLabel) head.push(`<th>${c.timeLabel}</th>`);
+  head.push('<th>备注</th><th class="c">操作</th></tr>');
+  $('#pkHead').innerHTML = head.join('');
+
+  const list = pkgFiltered();
+  const cols = 12 + (c.showTo ? 1 : 0) + (c.showMt ? 1 : 0) + (c.showLoc ? 1 : 0) + (c.showFc ? 1 : 0) + (c.timeLabel ? 1 : 0);
+  $('#pkgBody').innerHTML = list.length ? list.map(p => {
+    const tn = c.tnLabel === '移仓编号' ? (p.moveNo || '—') : tnOf(p);
+    const whMain = c.whLabel === '起运仓' ? (p.from || p.wh) : p.wh;
+    const cells = [
+      `<td><span class="wh-link" data-detail="${p.no}">${esc(p.no)}</span></td>`,
+      `<td>${esc(p.type)}</td>`,
+      `<td class="c mono">${pkgParcels(p)}</td>`,
+      `<td class="c mono">${pkgBoxes(p)}</td>`,
+      `<td class="mono">${esc(p.cid)}</td>`,
+      `<td>${tag(p.st)}</td>`,
+      `<td>${esc(whMain || '—')}</td>`
+    ];
+    if (c.showTo) cells.push(`<td>${esc(p.to || '—')}</td>`);
+    if (c.showMt) {
+      const mv = MOVES.find(m => m.no === p.moveNo);
+      cells.push(`<td>${esc((mv && mv.type) || '中转移仓')}</td>`);
+    }
+    if (c.showLoc) cells.push(`<td class="mono">${esc(p.loc || '—')}</td>`);
+    cells.push(`<td class="mono">${esc(tn)}</td>`);
+    cells.push(`<td>${latestTraceOf(p)}</td>`);
+    if (c.showFc) cells.push(`<td class="mono">${esc(fcTmOf(p))}</td>`);
+    cells.push(`<td>${esc(opOfPkg(p))}</td>`);
+    if (c.timeLabel) cells.push(`<td class="mono">${esc(p.tm)}</td>`);
+    cells.push(`<td class="wh-note" title="${esc(remarkOf(p))}">${esc(remarkOf(p))}</td>`);
+    cells.push('<td class="c"><button class="btn btn-sm btn-ghost" data-detail="' + p.no + '">明细</button></td>');
+    return `<tr>${cells.join('')}</tr>`;
+  }).join('') : emptyRow(cols, '没有符合条件的包裹，试试放宽筛选条件');
+  $('#pkgSum').textContent = `匹配 ${list.length} 件 · 已入库 ${list.filter(p => p.st === '已入库').length} 件 · 移仓中 ${list.filter(p => p.st === '移仓中').length} 件（共 ${PKGS.length} 件）`;
+}
+
+/* ================= 移仓管理 ================= */
+function moveMeta(m) {
+  const linked = PKGS.filter(p => p.moveNo === m.no);
+  const type = linked.length ? (linked.some(p => p.type === '整票') ? '整票' : '散包') : (m.count >= 4 ? '整票' : '散包');
+  const boxes = linked.reduce((a, p) => a + pkgBoxes(p), 0) || Math.max(1, Math.round(m.count / 2));
+  const cid = linked.length ? linked[0].cid : 'IX' + (100100 + hv(m.no) % 800);
+  const remark = m.type === '退件移仓' ? '退件回运' : (m.st === '已签收' ? '签收核对通过' : (hv(m.no) % 2 ? '客户加急' : '—'));
+  return { type, boxes, cid, operator: opOf(m.no), remark, pkgs: linked };
+}
+function moveFiltered() {
+  const f = F.mv;
+  const fSt = moveTab === '全部' ? 'all' : moveTab;
+  return MOVES.filter(m => {
+    const meta = moveMeta(m);
+    if (fSt !== 'all' && m.st !== fSt) return false;
+    if (f.type !== 'all' && meta.type !== f.type) return false;
+    if (f.mtype !== 'all' && m.type !== f.mtype) return false;
+    if (f.from !== 'all' && m.from !== f.from) return false;
+    if (f.to !== 'all' && m.to !== f.to) return false;
+    if (!inRange(m.tm, f.d1, f.d2)) return false;
+    if (f.kw && !(`${m.no} ${meta.cid}`.toLowerCase().includes(f.kw.toLowerCase()))) return false;
+    return true;
+  });
+}
+function renderMoves() {
+  const tabs = ['待签收', '已签收', '全部'];
+  const f = F.mv;
+  $('#moveTabs').innerHTML = tabs.map(t => {
+    const n = MOVES.filter(m => (t === '全部' ? true : m.st === t)).length;
+    return `<button type="button" class="chip ${moveTab === t ? 'active' : ''}" data-mtab="${t}">${t}<span class="chip-count"> ${n}</span></button>`;
+  }).join('');
+  const list = moveFiltered();
+  $('#moveBody').innerHTML = list.length ? list.map(m => {
+    const meta = moveMeta(m);
+    const first = meta.pkgs[0];
+    const pkgNo = first ? `<span class="wh-link" data-detail="${first.no}">${esc(first.no)}</span>` : `<span class="wh-muted">${esc(m.no)}</span>`;
+    return `<tr>
+      <td>${pkgNo}</td>
+      <td>${esc(meta.type)}</td>
+      <td class="c mono">${m.count}</td>
+      <td class="c mono">${meta.boxes}</td>
+      <td class="mono">${esc(meta.cid)}</td>
+      <td>${tag(m.st)}</td>
+      <td>${esc(m.from)}</td>
+      <td>${esc(m.to)}</td>
+      <td>${esc(m.type)}</td>
+      <td class="mono">${esc(m.no)}</td>
+      <td>${traceCell(m.tm, m.from, m.st === '待签收' ? '发起移仓 → ' + m.to : '签收核对通过')}</td>
+      <td>${esc(meta.operator)}</td>
+      <td class="mono">${esc(m.tm)}</td>
+      <td class="wh-note" title="${esc(meta.remark)}">${esc(meta.remark)}</td>
+      <td class="c"><button class="btn btn-sm btn-ghost" data-move-view="${m.no}">查看</button></td>
+    </tr>`;
+  }).join('') : emptyRow(15, '没有符合条件的移仓单');
+  $('#moveSum').textContent = `匹配 ${list.length} 张移仓单 · 共 ${list.reduce((a, m) => a + m.count, 0)} 件${f.kw || f.from !== 'all' || f.to !== 'all' || f.type !== 'all' || f.mtype !== 'all' || f.d1 || f.d2 ? ' · 已按筛选条件过滤' : ''}`;
+}
+
+/* ================= 发运班次（移仓班次 / 预报班次） ================= */
+function moveRoundRows() {
+  return MOVES.map(m => {
+    const meta = moveMeta(m);
+    return {
+      no: m.no, from: m.from, to: m.to, mtype: m.type,
+      orders: meta.pkgs.length || Math.max(1, Math.round(m.count / 3)),
+      pkgs: m.count, boxes: meta.boxes,
+      operator: meta.operator, tm: m.tm,
+      st: m.st === '待签收' ? '运输中' : '已签收',
+      link: m.no
+    };
+  });
+}
+function fcRoundRows() {
+  const map = {};
+  const order = [];
+  PKGS.filter(p => p.st === '待入库').forEach(p => {
+    const tn = tnOf(p);
+    if (!map[tn]) {
+      map[tn] = { no: tn, wh: p.wh, types: [], orders: 0, pkgs: 0, boxes: 0, operator: opOfPkg(p), tm: fcTmOf(p), st: '运输中', link: p.no };
+      order.push(tn);
+    }
+    const r = map[tn];
+    r.orders += 1;
+    r.pkgs += pkgParcels(p);
+    r.boxes += pkgBoxes(p);
+    if (r.types.indexOf(p.type) < 0) r.types.push(p.type);
+    if (fcTmOf(p) > r.tm) r.tm = fcTmOf(p);
+  });
+  return order.map(k => {
+    const r = map[k];
+    r.type = r.types.length > 1 ? '混合' : r.types[0];
+    return r;
+  });
+}
+function renderRounds() {
+  /* 标题随页签切换 */
+  const vt = document.getElementById('viewTitle');
+  const vs = document.getElementById('viewSub');
+  if (vt) vt.textContent = rdTab === 'move' ? '🚚 移仓班次' : '🚚 预报班次';
+  if (vs) vs.textContent = rdTab === 'move' ? '按移仓编号归集为班次' : '按发运单号归集为班次';
+  const tabs = [['move', '移仓班次'], ['fc', '预报班次']];
+  $('#roundTabs').innerHTML = tabs.map(([k, t]) =>
+    `<button type="button" class="chip ${rdTab === k ? 'active' : ''}" data-rtab="${k}">${t}<span class="chip-count"> ${(k === 'move' ? moveRoundRows() : fcRoundRows()).length}</span></button>`
+  ).join('');
+  const wrap = $('#rdMtypeWrap');
+  if (wrap) wrap.style.display = rdTab === 'move' ? '' : 'none';
+
+  const f = F.rd;
+  const raw = rdTab === 'move' ? moveRoundRows() : fcRoundRows();
+  const list = raw.filter(r => {
+    if (f.st !== 'all' && r.st !== f.st) return false;
+    if (rdTab === 'move' && f.mtype !== 'all' && r.mtype !== f.mtype) return false;
+    const kwHay = rdTab === 'move' ? `${r.no} ${r.from} ${r.to}` : `${r.no} ${r.wh}`;
+    if (f.kw && !kwHay.toLowerCase().includes(f.kw.toLowerCase())) return false;
+    if (!inRange(r.tm, f.d1, f.d2)) return false;
+    return true;
+  });
+  const sum = k => list.reduce((a, r) => a + (r[k] || 0), 0);
+  const kpi = rdTab === 'move'
+    ? [['移仓班次', list.length, 'blue'], ['订单数', sum('orders'), 'teal'], ['包裹数', sum('pkgs'), 'green'], ['箱数', sum('boxes'), 'orange']]
+    : [['预报班次', list.length, 'blue'], ['订单数', sum('orders'), 'teal'], ['包裹数', sum('pkgs'), 'green'], ['箱数', sum('boxes'), 'orange']];
+  $('#rdKpis').innerHTML = kpi.map(([l, n, c]) => `<div class="stat-card accent-${c}"><div class="stat-num">${n}</div><div class="stat-label">${l}</div></div>`).join('');
+
+  if (rdTab === 'move') {
+    $('#rdHead').innerHTML = '<tr><th>移仓编号</th><th>起运仓</th><th>目的仓</th><th>移仓类型</th><th class="c">订单数</th><th class="c">包裹数</th><th class="c">箱数</th><th>操作人</th><th>移仓时间</th><th>状态</th><th class="c">操作</th></tr>';
+    $('#rdBody').innerHTML = list.length ? list.map(r => `<tr>
+      <td class="mono">${esc(r.no)}</td>
+      <td>${esc(r.from)}</td>
+      <td>${esc(r.to)}</td>
+      <td>${esc(r.mtype)}</td>
+      <td class="c mono">${r.orders}</td>
+      <td class="c mono">${r.pkgs}</td>
+      <td class="c mono">${r.boxes}</td>
+      <td>${esc(r.operator)}</td>
+      <td class="mono">${esc(r.tm)}</td>
+      <td>${tag(r.st)}</td>
+      <td class="c"><button class="btn btn-sm btn-ghost" data-move-view="${r.no}">明细</button></td>
+    </tr>`).join('') : emptyRow(11, '没有符合条件的移仓班次');
+  } else {
+    $('#rdHead').innerHTML = '<tr><th>发运单号</th><th>预报仓库</th><th>类型</th><th class="c">订单数</th><th class="c">包裹数</th><th class="c">箱数</th><th>操作人</th><th>预报时间</th><th>状态</th><th class="c">操作</th></tr>';
+    $('#rdBody').innerHTML = list.length ? list.map(r => `<tr>
+      <td class="mono">${esc(r.no)}</td>
+      <td>${esc(r.wh)}</td>
+      <td>${esc(r.type)}</td>
+      <td class="c mono">${r.orders}</td>
+      <td class="c mono">${r.pkgs}</td>
+      <td class="c mono">${r.boxes}</td>
+      <td>${esc(r.operator)}</td>
+      <td class="mono">${esc(r.tm)}</td>
+      <td>${tag(r.st)}</td>
+      <td class="c"><button class="btn btn-sm btn-ghost" data-detail="${r.link}">明细</button></td>
+    </tr>`).join('') : emptyRow(10, '没有符合条件的预报班次');
+  }
+  $('#rdSub').textContent = `匹配 ${list.length} 个${rdTab === 'move' ? '移仓' : '预报'}班次 · 覆盖 ${sum('orders')} 单 / ${sum('pkgs')} 包裹 / ${sum('boxes')} 箱`;
+}
+
+/* ================= 仓库列表 ================= */
+function whFiltered() {
+  const f = F.wh;
+  return WAREHOUSES.filter(w => {
+    if (f.type !== 'all' && w.type !== f.type) return false;
+    if (f.enabled === 'on' && !w.enabled) return false;
+    if (f.enabled === 'off' && w.enabled) return false;
+    if (f.kw) {
+      const hay = `${w.name} ${w.code} ${w.owner} ${w.city} ${w.prov}`.toLowerCase();
+      if (!hay.includes(f.kw.toLowerCase())) return false;
+    }
+    return true;
+  });
+}
+function renderWhs() {
+  const list = whFiltered();
+  $('#whCount').textContent = `${list.length} / ${WAREHOUSES.length} 个`;
+  $('#whList').innerHTML = list.length ? list.map(w => {
+    const staff = (STAFF[w.name] || []).length;
+    return `<div class="wh-witem ${curWh === w.name ? 'on' : ''}" data-wh="${esc(w.name)}">
+      <div class="l1">${esc(w.name)}<span class="code">${esc(w.code)}</span>
+        <span class="wh-type ${typeBadge(w.type)}">${esc(w.type)}</span>
+        ${w.enabled ? '' : '<span class="wh-type virtual">停用</span>'}
+      </div>
+      <div class="l2" title="${esc(w.prov + ' ' + w.city + ' ' + w.addr)}">${esc(w.prov)} · ${esc(w.city)} · ${esc(w.owner)} · ${staff} 人 · ${esc(w.depts.join('、'))}</div>
+    </div>`;
+  }).join('') : '<div class="wh-empty-row">没有符合条件的仓库</div>';
+  const w = list.find(x => x.name === curWh) || list[0];
+  if (!w) {
+    $('#whDetail').innerHTML = '<div class="wh-empty-row">左侧没有匹配的仓库，调整筛选后查看档案</div>';
+    return;
+  }
+  if (w.name !== curWh) curWh = w.name;
+  const staff = STAFF[w.name] || [];
+  const inStock = PKGS.filter(p => p.wh === w.name && p.st === '已入库').length;
+  const moving = PKGS.filter(p => p.st === '移仓中' && p.from === w.name).length;
+  $('#whDetail').innerHTML = `
+    <div class="wh-card-hd">
+      <span class="wh-mark"></span><h3>${esc(w.name)}</h3>
+      <span class="wh-type ${typeBadge(w.type)}">${esc(w.type)}</span>
+      <span class="sub">${w.enabled ? '启用中' : '已停用'}</span>
+    </div>
+    <div class="wh-info-grid">
+      <div><div class="k">仓库编码</div><div class="v mono">${esc(w.code)}</div></div>
+      <div><div class="k">负责人</div><div class="v">${esc(w.owner)}</div></div>
+      <div><div class="k">省 / 市</div><div class="v">${esc(w.prov)} · ${esc(w.city)}</div></div>
+      <div><div class="k">在库 / 移出在途</div><div class="v">${inStock} 件 / ${moving} 件</div></div>
+      <div style="grid-column:1/-1"><div class="k">详细地址</div><div class="v">${esc(w.prov)} · ${esc(w.city)} · ${esc(w.addr)}</div></div>
+      <div style="grid-column:1/-1"><div class="k">关联部门</div><div class="v">${w.depts.map(d => `<span class="wh-dept">${esc(d)}</span>`).join('')}</div></div>
+    </div>
+    <div class="wh-card-hd" style="margin:18px 0 10px"><span class="wh-mark gray"></span><h3>仓库人员</h3><span class="sub">${staff.length} 人</span></div>
+    <div class="order-table-wrap" style="box-shadow:none;border:none">
+      <table class="order-table" style="min-width:0">
+        <thead><tr><th>姓名</th><th>工号</th><th>角色</th><th>部门</th><th>手机</th><th>状态</th><th>入职</th></tr></thead>
+        <tbody>${staff.map(s => `<tr><td>${esc(s.name)}</td><td class="mono">${esc(s.no)}</td><td>${esc(s.role)}</td><td>${esc(s.dept)}</td><td class="mono">${esc(s.phone)}</td><td>${esc(s.status)}</td><td class="mono">${esc(s.joined)}</td></tr>`).join('')}</tbody>
+      </table>
+    </div>`;
+}
+
+/* ================= 查看弹窗 ================= */
+function openMoveView(no) {
+  const m = findMove(no);
+  if (!m) return;
+  const pkgs = PKGS.filter(p => p.moveNo === no || (p.wr || []).some(r => r.moveNo === no));
+  $('#moveDlgTitle').textContent = `移仓单 ${m.no}`;
+  $('#moveDlgBody').innerHTML = `
+    <div class="wh-flowline">${esc(m.from)}<span class="ar">→</span>${esc(m.to)}<span style="margin-left:auto">${tag(m.st)}</span></div>
+    <div class="wh-dlg-grid">
+      <div><div class="k">移仓类型</div><div class="v">${esc(m.type)}</div></div>
+      <div><div class="k">包裹数</div><div class="v">${m.count} 件</div></div>
+      <div><div class="k">发起时间</div><div class="v mono">${esc(m.tm)}</div></div>
+      <div><div class="k">预计到达</div><div class="v mono">${esc(m.eta)}</div></div>
+      ${m.reason ? `<div><div class="k">移仓原因</div><div class="v">${esc(m.reason)}</div></div>` : ''}
+      ${m.remark ? `<div><div class="k">备注</div><div class="v">${esc(m.remark)}</div></div>` : ''}
+    </div>
+    <div class="wh-card-hd" style="margin:6px 0 8px"><span class="wh-mark gray"></span><h3>关联包裹</h3><span class="sub">${pkgs.length} 件</span></div>
+    <div class="order-table-wrap" style="box-shadow:none;border:none">
+      <table class="order-table" style="min-width:0">
+        <thead><tr><th>包裹订单号</th><th>类型</th><th>数量</th><th>当前状态</th></tr></thead>
+        <tbody>${pkgs.length ? pkgs.map(p => `<tr><td><span class="wh-link" data-detail="${p.no}" data-close-dlg="moveDlg">${esc(p.no)}</span></td><td>${esc(p.type)}</td><td>${esc(p.qty)}</td><td>${tag(p.st)}</td></tr>`).join('') : '<tr><td colspan="4"><div class="wh-empty-row">暂无可查看的包裹明细</div></td></tr>'}</tbody>
+      </table>
+    </div>
+    <p class="wh-muted" style="font-size:11.5px;margin-top:10px">只读视图：移仓单由 PDA 仓库助手发起，签收与退回归属现场作业。</p>`;
+  $('#moveDlg').style.display = 'flex';
+}
+function openRoundView(no) {
+  const r = findRound(no);
+  if (!r) return;
+  $('#roundDlgTitle').textContent = `班次 ${r.no}`;
+  $('#roundDlgBody').innerHTML = `
+    <div class="wh-flowline">${esc(r.from)}<span class="ar">→</span>${esc(r.to)}<span style="margin-left:auto">${tag(r.st)}</span></div>
+    <div class="wh-dlg-grid">
+      <div><div class="k">班次类型</div><div class="v">${esc(r.type)}</div></div>
+      <div><div class="k">班次日期</div><div class="v mono">${esc(r.date)}</div></div>
+      <div><div class="k">订单数</div><div class="v">${r.orders}</div></div>
+      <div><div class="k">包裹数 / 箱数</div><div class="v">${r.pkgs} 件 / ${r.boxes} 箱</div></div>
+    </div>
+    <p class="wh-muted" style="font-size:11.5px">只读视图：班次由后台按移仓 / 发运计划生成，现场作业进度请在移仓管理查看。</p>`;
+  $('#roundDlg').style.display = 'flex';
+}
+
+/* ================= 包裹抽屉 ================= */
+function openPkg(no) {
+  const p = findPkg(no);
+  if (!p) return;
+  dtNo = no;
+  dtTab = 'trace';
+  renderDrawer();
+  $('#pkgMask').classList.add('on');
+  $('#pkgDrawer').classList.add('on');
+}
+function renderDrawer() {
+  const p = findPkg(dtNo);
+  if (!p) return;
+  const recs = p.wr || [];
+  const isTrace = dtTab === 'trace';
+  $('#pkgDrawerBody').innerHTML = `
+    <div class="wh-st-hero">
+      <div class="no">${esc(p.no)}</div>
+      <div class="row"><span class="pill">${esc(p.st)}</span><span>${esc(p.type)} · ${esc(p.qty)}</span></div>
+    </div>
+    <div class="wh-info-grid">
+      <div><div class="k">客户ID</div><div class="v mono">${esc(p.cid)}</div></div>
+      <div><div class="k">所在仓库</div><div class="v">${esc(p.wh || '—')}</div></div>
+      <div><div class="k">货位</div><div class="v mono">${esc(p.loc || '—')}</div></div>
+      <div><div class="k">移仓单号</div><div class="v mono">${esc(p.moveNo || '—')}</div></div>
+      <div><div class="k">起运 → 目的</div><div class="v">${p.st === '移仓中' ? esc((p.from || '—') + ' → ' + (p.to || '—')) : '—'}</div></div>
+      <div><div class="k">更新时间</div><div class="v mono">${esc(p.tm)}</div></div>
+    </div>
+    <div class="wh-dtabs" role="tablist" aria-label="包裹记录">
+      <button type="button" class="chip ${isTrace ? 'active' : ''}" role="tab" data-dtab="trace" aria-selected="${isTrace}">物流轨迹<span class="chip-count"> ${(p.trace || []).length}</span></button>
+      <button type="button" class="chip ${isTrace ? '' : 'active'}" role="tab" data-dtab="records" aria-selected="${!isTrace}">仓库记录<span class="chip-count"> ${recs.length}</span></button>
+    </div>
+    ${isTrace
+      ? `<div class="wh-tl">${(p.trace || []).map(t => `<div class="wh-tl-item"><div class="t1">${esc(t[2])}</div><div class="t2">${esc(t[0])} · ${esc(t[1])}${t[3] ? '<br>' + esc(t[3]) : ''}</div></div>`).join('')}</div>`
+      : (recs.length ? recs.map(r => `
+          <div class="wh-rec">
+            <div class="r1">${esc(r.type)}${r.st ? `<span class="wh-rtag">${esc(r.st)}</span>` : ''}<span class="tm">${esc(r.tm)}</span></div>
+            <div class="flow"><b>${esc(r.from)}</b><span class="ar">→</span><b>${esc(r.to)}</b>${r.moveNo ? `<span class="mv mono">${esc(r.moveNo)}</span>` : ''}</div>
+            <div class="meta">操作人：${esc(r.operator || '—')}${r.reason ? ' · 原因：' + esc(r.reason) : ''}${r.remark ? '<br>备注：' + esc(r.remark) : ''}</div>
+          </div>`).join('')
+        : `<div class="wh-empty-row">该包裹尚未发生仓间流转</div>`)}`;
+}
+function closePkg() { $('#pkgMask').classList.remove('on'); $('#pkgDrawer').classList.remove('on'); }
+
+/* ================= 筛选读取 / 重置 ================= */
+function readPk() { F.pk = { kw: val('pkKw'), st: val('pkSt'), type: val('pkType'), wh: val('pkWh'), d1: val('pkD1'), d2: val('pkD2') }; }
+function readMv() { F.mv = { kw: val('mvKw'), type: val('mvPkgType'), mtype: val('mvType'), from: val('mvFrom'), to: val('mvTo'), d1: val('mvD1'), d2: val('mvD2') }; }
+function readRd() { F.rd = { kw: val('rdKw'), mtype: val('rdType'), st: val('rdSt'), d1: val('rdD1'), d2: val('rdD2') }; }
+function readWh() { F.wh = { kw: val('whKw'), type: val('whType'), enabled: val('whEnabled') }; }
+
+const RESET = {
+  pk() {
+    ['pkKw', 'pkD1', 'pkD2'].forEach(i => $('#' + i).value = '');
+    ['pkSt', 'pkType', 'pkWh'].forEach(i => $('#' + i).value = 'all');
+    F.pk = { kw: '', st: 'all', type: 'all', wh: 'all', d1: '', d2: '' };
+    renderPkgs();
+  },
+  mv() {
+    ['mvKw', 'mvD1', 'mvD2'].forEach(i => $('#' + i).value = '');
+    ['mvFrom', 'mvTo', 'mvType', 'mvPkgType'].forEach(i => $('#' + i).value = 'all');
+    F.mv = { kw: '', type: 'all', mtype: 'all', from: 'all', to: 'all', d1: '', d2: '' };
+    moveTab = '待签收';
+    renderMoves();
+  },
+  rd() {
+    ['rdKw', 'rdD1', 'rdD2'].forEach(i => $('#' + i).value = '');
+    ['rdType', 'rdSt'].forEach(i => $('#' + i).value = 'all');
+    F.rd = { kw: '', mtype: 'all', st: 'all', d1: '', d2: '' };
+    renderRounds();
+  },
+  wh() {
+    $('#whKw').value = '';
+    ['whType', 'whEnabled'].forEach(i => $('#' + i).value = 'all');
+    F.wh = { kw: '', type: 'all', enabled: 'all' };
+    renderWhs();
+  }
+};
+const QUERY = { pk() { readPk(); renderPkgs(); }, mv() { readMv(); renderMoves(); }, rd() { readRd(); renderRounds(); }, wh() { readWh(); renderWhs(); } };
+
+/* ================= 切换 ================= */
+const VIEW_TITLE = { pkgs: '📦 仓库包裹', moves: '🔁 移仓管理', rounds: '🚚 移仓班次', whs: '🏬 仓库列表' };
+function renderCounts() {
+  const v = curView;
+  if (v === 'pkgs') $('#viewSub').innerHTML = `共 <b>${PKGS.length}</b> 个包裹 · 在库 <b>${PKGS.filter(p => p.st === '已入库').length}</b> 件 · 异常 <b>${PKGS.filter(p => p.st === '异常件').length}</b> 件`;
+  else if (v === 'moves') $('#viewSub').innerHTML = `待签收 <b>${MOVES.filter(m => m.st === '待签收').length}</b> 张 · 共 <b>${MOVES.length}</b> 张移仓单`;
+  else if (v === 'rounds') $('#viewSub').innerHTML = `共 <b>${ROUNDS.length}</b> 个班次`;
+  else if (v === 'whs') $('#viewSub').innerHTML = `共 <b>${WAREHOUSES.length}</b> 个仓库`;
+  $('#viewTitle').textContent = VIEW_TITLE[v] || '';
+}
+function setView(v) {
+  curView = v;
+  TABS.forEach(k => { $('#view-' + k).hidden = k !== v; });
+  renderCounts();
+  if (v === 'pkgs') renderPkgs();
+  if (v === 'moves') renderMoves();
+  if (v === 'rounds') renderRounds();
+  if (v === 'whs') renderWhs();
+  /* 同步地址栏参数，便于刷新保持 & 侧边菜单高亮匹配 */
+  try {
+    var nextUrl = window.location.pathname + '?view=' + v;
+    window.history.replaceState(null, '', nextUrl);
+  } catch (e) { /* file:// 下部分浏览器会拒绝，忽略即可 */ }
+}
+
+/* ================= 事件 ================= */
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-view],[data-mtab],[data-ptab],[data-rtab],[data-dtab],[data-detail],[data-move-view],[data-round-view],[data-wh],[data-close],[data-query],[data-reset],[data-export]');
+  if (!t) return;
+  if (t.dataset.view) setView(t.dataset.view);
+  else if (t.dataset.mtab) { moveTab = t.dataset.mtab; renderMoves(); }
+  else if (t.dataset.rtab) { rdTab = t.dataset.rtab; renderRounds(); }
+  else if (t.dataset.ptab) {
+    const key = t.dataset.ptab;
+    const sel = $('#pkSt');
+    if (sel) sel.value = key === 'all' ? 'all' : key;
+    readPk();
+    renderPkgs();
+  }
+  else if (t.dataset.dtab) { dtTab = t.dataset.dtab; renderDrawer(); }
+  else if (t.dataset.detail) {
+    if (t.dataset.closeDlg) $('#' + t.dataset.closeDlg).style.display = 'none';
+    openPkg(t.dataset.detail);
+  }
+  else if (t.dataset.moveView) openMoveView(t.dataset.moveView);
+  else if (t.dataset.roundView) openRoundView(t.dataset.roundView);
+  else if (t.dataset.wh) { curWh = t.dataset.wh; renderWhs(); }
+  else if (t.dataset.close) $('#' + t.dataset.close).style.display = 'none';
+  else if (t.dataset.query) QUERY[t.dataset.query]();
+  else if (t.dataset.reset) RESET[t.dataset.reset]();
+  else if (t.dataset.export) exportActiveTable();
+});
+// 输入框回车即查询
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  const map = { pkKw: 'pk', mvKw: 'mv', rdKw: 'rd', whKw: 'wh' };
+  if (map[e.target.id]) { e.preventDefault(); QUERY[map[e.target.id]](); }
+});
+/* 当前视图表格导出为 CSV */
+function exportActiveTable() {
+  const names = { pkgs: '仓库包裹', moves: '移仓管理', rounds: '发运班次', whs: '仓库列表' };
+  const root = document.querySelector('#view-' + curView) || document.querySelector('#view-whs');
+  const table = root && root.querySelector('table');
+  if (!table) return;
+  const rows = [];
+  rows.push(Array.from(table.querySelectorAll('thead th')).map(th => th.textContent.trim()));
+  Array.from(table.querySelectorAll('tbody tr')).forEach(tr => {
+    if (tr.querySelector('.wh-empty-row')) return;
+    rows.push(Array.from(tr.querySelectorAll('td')).map(td => td.innerText.replace(/\s+/g, ' ').trim()));
+  });
+  const csv = rows.map(r => r.map(v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+  const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = '仓库管理-' + (names[curView] || '导出') + '-' + new Date().toISOString().slice(0, 10) + '.csv';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+$('#pkgClose').addEventListener('click', closePkg);
+$('#pkgClose2').addEventListener('click', closePkg);
+$('#pkgMask').addEventListener('click', closePkg);
+
+/* 主题 / 登录态 */
+(function initTheme() {
+  const saved = localStorage.getItem('theme');
+  if (saved === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+  const btn = $('#themeToggle');
+  const sync = () => { btn.textContent = document.documentElement.getAttribute('data-theme') === 'dark' ? '☀️' : '🌙'; };
+  sync();
+  btn.addEventListener('click', () => {
+    const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    localStorage.setItem('theme', next);
+    sync();
+  });
+})();
+(async function initUser() {
+  try {
+    const r = await fetch('/api/me', { credentials: 'same-origin', cache: 'no-store' });
+    if (r.ok) {
+      const u = await r.json();
+      $('#topUser').textContent = (u.nickname || u.username || 'admin') + (u.role === 'admin' ? ' 👑' : '');
+    }
+  } catch (_) { $('#topUser').textContent = 'admin'; }
+})();
+$('#btnLogout').addEventListener('click', () => { window.location.href = '../login.html'; });
+
+/* 初始化下拉选项 */
+$('#pkWh').insertAdjacentHTML('beforeend', WAREHOUSES.map(w => `<option>${esc(w.name)}</option>`).join(''));
+$('#mvFrom').insertAdjacentHTML('beforeend', WAREHOUSES.map(w => `<option>${esc(w.name)}</option>`).join(''));
+$('#mvTo').insertAdjacentHTML('beforeend', WAREHOUSES.map(w => `<option>${esc(w.name)}</option>`).join(''));
+/* 支持从侧边菜单带 ?view=pkgs|moves|rounds|whs 直达对应视图 */
+(function () {
+  var allow = ['pkgs', 'moves', 'rounds', 'whs'];
+  var v = 'pkgs';
+  try {
+    var m = /[?&]view=([a-z]+)/.exec(window.location.search);
+    if (m && allow.indexOf(m[1]) >= 0) v = m[1];
+  } catch (e) {}
+  setView(v);
+})();
+renderCounts();
+</script>
+</body>
+</html>

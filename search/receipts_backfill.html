@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<script src="../mock-data.js"></script>
+<script src="../mock-api.js"></script>
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>收款截图补金额 · 虾远门户</title>
+<style>
+  :root{--bg:#f5f6f8;--card:#fff;--card-border:#e3e6ea;--text:#1f2329;--text-2:#5a6270;--text-3:#8a93a0;
+        --primary:#2b6cff;--green:#12a150;--coral:#e5484d;--bg-soft:#f0f2f5;}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1400px;margin:0 auto;padding:16px}
+  .card{background:var(--card);border:1px solid var(--card-border);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+  h1{font-size:18px;margin:0 0 6px}
+  .hint{font-size:12px;color:var(--text-3);line-height:1.7}
+  .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+  .btn{border:1px solid var(--card-border);background:#fff;border-radius:6px;padding:5px 12px;cursor:pointer;font-size:13px}
+  .btn:hover{border-color:var(--primary);color:var(--primary)}
+  .btn-primary{background:var(--primary);border-color:var(--primary);color:#fff}
+  .btn-primary:hover{opacity:.9;color:#fff}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  input,select{border:1px solid var(--card-border);border-radius:6px;padding:4px 7px;font:inherit;font-size:13px;background:#fff}
+  input.amt{width:96px;text-align:right}
+  input.dt{width:132px}
+  table{width:100%;border-collapse:collapse}
+  th,td{border-bottom:1px solid var(--card-border);padding:7px 8px;text-align:left;vertical-align:middle;font-size:13px}
+  th{background:var(--bg-soft);position:sticky;top:0;z-index:2;font-weight:600;font-size:12px;color:var(--text-2)}
+  tr.done td{background:#f2fbf5}
+  tr.err td{background:#fdf3f3}
+  .thumb{width:60px;height:60px;object-fit:cover;border:1px solid var(--card-border);border-radius:6px;cursor:pointer;background:var(--bg-soft)}
+  .mono{font-family:ui-monospace,Consolas,monospace}
+  .tag{font-size:11px;padding:1px 6px;border-radius:4px;background:var(--bg-soft);color:var(--text-2)}
+  .tag.first{background:#eef4ff;color:#2b6cff}
+  .st{font-size:12px}
+  .st.ok{color:var(--green)} .st.no{color:var(--coral)}
+  #mask{position:fixed;inset:0;background:rgba(0,0,0,.75);display:none;align-items:center;justify-content:center;z-index:99;cursor:zoom-out}
+  #mask img{max-width:92vw;max-height:92vh;border-radius:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="card">
+    <h1>收款截图补金额</h1>
+    <div class="hint">
+      早期上传收款截图时不要求填「本次支付金额」，这些记录的金额是 0，于是<b>已收和截图对不上</b>：<br>
+      · 现付现结的单会走老规则按「全款」显示（截图挂的其实是首付 → <b>已收虚高</b>）；<br>
+      · 其余单显示已收 0（账单会去催一笔早就收到的钱）。<br>
+      金额库里推不出来，<b>请照着截图填真实金额</b>。填完点「存」，该单的已收/应收立即按真实金额重算（规则①优先于老规则）。<br>
+      <span style="color:var(--coral)">每一次修改都会写进留痕（旧值 → 新值 + 操作人），金额改完不能超过订单总价。</span>
+    </div>
+    <div class="bar">
+      <span id="summary" class="hint"></span>
+      <span style="flex:1"></span>
+      <label class="hint">上传人
+        <select id="fUploader"><option value="">全部</option></select>
+      </label>
+      <label class="hint">订单号 <input id="fOrder" placeholder="筛选 / 精确定位" style="width:170px"></label>
+      <button class="btn" id="btnFillAll" title="把每条的「上限」（订单总价 - 其它收款记录）填进还空着的金额框。首付截图的实际金额通常小于上限，务必逐条核对">按上限填充空行（慎用）</button>
+      <button class="btn btn-primary" id="btnSaveAll">保存全部已填</button>
+    </div>
+  </div>
+
+  <div class="card" style="padding:0;overflow:auto;max-height:calc(100vh - 300px)">
+    <table>
+      <thead><tr>
+        <th style="width:120px">订单号</th><th style="width:74px">截图</th><th style="width:60px">类型</th>
+        <th style="width:150px">上传</th><th style="width:96px">订单总价</th><th style="width:96px">当前已收</th>
+        <th style="width:110px">本次金额</th><th style="width:150px">本次日期</th>
+        <th style="width:120px">操作</th><th>状态</th>
+      </tr></thead>
+      <tbody id="tb"></tbody>
+    </table>
+  </div>
+
+</div>
+<div id="mask"><img id="maskImg" src=""></div>
+<script>
+var ITEMS = [], BYID = {};
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){
+  return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function todayStr(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function money(v,cur){ if(v===null||v===undefined) return '—'; return (cur==='EUR'?'€':'¥')+Number(v).toFixed(2); }
+
+function load(){
+  fetch('/api/receipts/backfill', {credentials:'same-origin'})
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if(d.error){ document.getElementById('tb').innerHTML='<tr><td colspan="10" class="st no">'+esc(d.error)+'</td></tr>'; return; }
+      ITEMS = d.items || [];
+      BYID = {}; ITEMS.forEach(function(x){ BYID[x.id]=x; });
+      document.getElementById('summary').innerHTML =
+        '待补 <b>'+d.total_shots+'</b> 张 / <b>'+d.total_orders+'</b> 单' +
+        (d.scope==='mine' ? '（只显示我负责的订单）' : '（全部）');
+      var sel = document.getElementById('fUploader');
+      (d.by_uploader||[]).forEach(function(kv){
+        var o=document.createElement('option'); o.value=kv[0]; o.textContent=kv[0]+' ('+kv[1]+')'; sel.appendChild(o);
+      });
+      render();
+    })
+    .catch(function(){ document.getElementById('tb').innerHTML='<tr><td colspan="10" class="st no">加载失败</td></tr>'; });
+}
+
+function render(){
+  var fu = document.getElementById('fUploader').value;
+  var fo = (document.getElementById('fOrder').value||'').trim().toLowerCase();
+  var tb = document.getElementById('tb');
+  var rows = ITEMS.filter(function(x){
+    if(fu && (x.uploaded_by||'(空)') !== fu) return false;
+    if(fo && String(x.order_no||'').toLowerCase().indexOf(fo) < 0) return false;
+    return true;
+  });
+  if(!rows.length){ tb.innerHTML = '<tr><td colspan="10" class="hint" style="padding:18px">没有待补记录 🎉</td></tr>'; return; }
+  var html = '', last = null;
+  rows.forEach(function(x){
+    var sep = (last !== null && last !== x.order_no);
+    last = x.order_no;
+    var t = x.shot_type === 'first' ? '首付' : (x.shot_type === 'tail' ? '尾款' : '收款');
+    // 占位/「填」都用上限（订单总价 - 其它收款记录），不能用 shown_paid —— 规则②会把已收显示成全款
+    var cap = (x.max_amount==null) ? '' : Number(x.max_amount).toFixed(2);
+    html += '<tr id="tr_'+x.id+'"'+(sep?' style="border-top:2px solid var(--card-border)"':'')+'>'
+      + '<td class="mono" style="font-size:12px">'+esc(x.order_no)+'</td>'
+      + '<td><img class="thumb" src="/screenshots/'+encodeURIComponent(x.filename)+'" loading="lazy"'
+      +   ' onclick="zoom(this.src)" title="'+esc(x.original||x.filename)+'"></td>'
+      + '<td><span class="tag '+(x.shot_type==='first'?'first':'')+'">'+t+'</span></td>'
+      + '<td class="hint">'+esc((x.created_at||'').slice(0,10))+'<br>'+esc(x.uploaded_by||'')+'</td>'
+      + '<td class="mono">'+money(x.order_total, x.currency)+'</td>'
+      + '<td class="mono" style="color:'+(Number(x.shown_paid)>0?'var(--green)':'var(--text-3)')+'">'+money(x.shown_paid, x.currency)+'</td>'
+      + '<td><input class="amt" id="a_'+x.id+'" type="number" step="0.01" min="0"'
+      +   (cap!==''?' placeholder="上限 '+cap+'" title="这条最多能填 '+cap+'"':' placeholder="金额"')+'></td>'
+      + '<td><input class="dt" id="d_'+x.id+'" type="date" max="'+todayStr()+'" value="'+esc(x.paid_date||'')+'"></td>'
+      + '<td><button class="btn" onclick="saveOne('+x.id+')">存</button>'
+      +   '<button class="btn" style="margin-left:4px" onclick="fillOne('+x.id+')" title="填成「订单总价 - 其它已收」">填</button></td>'
+      + '<td class="st" id="s_'+x.id+'"></td></tr>';
+  });
+  tb.innerHTML = html;
+}
+
+function zoom(src){ document.getElementById('maskImg').src = src; document.getElementById('mask').style.display='flex'; }
+document.getElementById('mask').onclick = function(){ this.style.display='none'; };
+
+function fillOne(id){
+  var x = BYID[id]; if(!x) return;
+  var el = document.getElementById('a_'+id);
+  if(x.max_amount == null){ alert('该单还没有填单价，算不出上限，请照着截图手动填'); return; }
+  el.value = Number(x.max_amount).toFixed(2);
+}
+function fillAllEmpty(){
+  ITEMS.forEach(function(x){
+    var el = document.getElementById('a_'+x.id);
+    if(el && !el.value) fillOne(x.id);
+  });
+}
+
+function saveOne(id, silent){
+  var x = BYID[id]; if(!x) return Promise.resolve(false);
+  var aEl = document.getElementById('a_'+id), dEl = document.getElementById('d_'+id);
+  var sEl = document.getElementById('s_'+id);
+  var raw = (aEl && aEl.value || '').trim();
+  var dt  = (dEl && dEl.value || '').trim();
+  if(raw === '' && !dt){ if(!silent && sEl) { sEl.className='st no'; sEl.textContent='请填金额或日期'; } return Promise.resolve(false); }
+  var body = {};
+  if(raw !== ''){
+    var a = parseFloat(raw);
+    if(isNaN(a) || a < 0){ if(sEl){ sEl.className='st no'; sEl.textContent='金额必须是不小于 0 的数字'; } return Promise.resolve(false); }
+    body.amount = a;
+  }
+  if(dt){
+    if(dt > todayStr()){ if(sEl){ sEl.className='st no'; sEl.textContent='日期不能晚于今天'; } return Promise.resolve(false); }
+    body.paid_date = dt;
+  }
+  if(sEl){ sEl.className='st'; sEl.textContent='保存中…'; }
+  return fetch('/api/payment-screenshots/'+id+'/amount', {
+      method:'POST', credentials:'same-origin',
+      headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)
+    })
+    .then(function(r){ return r.json().then(function(j){ return {ok:r.ok, j:j}; }); })
+    .then(function(res){
+      if(res.j && res.j.error){
+        if(sEl){ sEl.className='st no'; sEl.textContent = res.j.error + (res.j.max_amount!=null ? '（最多 '+res.j.max_amount+'）' : ''); }
+        var tr=document.getElementById('tr_'+id); if(tr) tr.className='err';
+        return false;
+      }
+      if(sEl){ sEl.className='st ok'; sEl.textContent='已保存'; }
+      var tr=document.getElementById('tr_'+id); if(tr) tr.className='done';
+      return true;
+    })
+    .catch(function(){ if(sEl){ sEl.className='st no'; sEl.textContent='保存失败'; } return false; });
+}
+
+function saveAll(){
+  var todo = ITEMS.filter(function(x){
+    var a = document.getElementById('a_'+x.id), d = document.getElementById('d_'+x.id);
+    return (a && (a.value||'').trim() !== '') || (d && (d.value||'').trim() !== '');
+  });
+  if(!todo.length){ alert('还没有填任何金额'); return; }
+  if(!confirm('将保存 ' + todo.length + ' 条，继续？')) return;
+  var btn = document.getElementById('btnSaveAll'); btn.disabled = true;
+  var i = 0, ok = 0, fail = 0;
+  function next(){
+    if(i >= todo.length){ btn.disabled = false; alert('完成：成功 ' + ok + ' 条，失败 ' + fail + ' 条'); return; }
+    var x = todo[i++];
+    saveOne(x.id, true).then(function(r){ r ? ok++ : fail++; btn.textContent = '保存中 ' + i + '/' + todo.length; next(); });
+  }
+  next();
+}
+
+document.getElementById('fUploader').onchange = render;
+document.getElementById('fOrder').oninput = render;
+document.getElementById('btnSaveAll').onclick = saveAll;
+document.getElementById('btnFillAll').onclick = function(){
+  if(!confirm('把还空着的金额填成「上限」= 订单总价 - 其它收款记录。\n\n⚠️ 首付截图的实际金额通常小于上限 —— 填完请务必逐条对照截图改成真实金额再保存，不要直接全存。继续？')) return;
+  fillAllEmpty();
+};
+load();
+</script>
+</body>
+</html>

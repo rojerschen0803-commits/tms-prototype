@@ -1,0 +1,7 @@
+.haiou-batch-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.haiou-batch-progress{margin:12px 0 8px}
+.haiou-batch-state{font-weight:600;white-space:nowrap}
+.haiou-batch-state.is-succeeded{color:#157347}
+.haiou-batch-state.is-unknown,.haiou-batch-state.is-failed{color:#a23919}
+#haiou-batch-panel .table-scroll{margin-top:10px}
+#haiou-batch-panel th:nth-child(3),#haiou-batch-panel td:nth-child(3){white-space:nowrap;overflow-wrap:normal;word-break:normal}

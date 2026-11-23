@@ -1,0 +1,723 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+<meta charset="UTF-8" />
+<script src="../mock-data.js"></script>
+<script src="../mock-api.js"></script>
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>虾远国际 · 代理商管理</title>
+    <link rel="stylesheet" href="../style.css?v=5" />
+    <style>
+      /* 代理商管理（v15.2.2 新建；v15.2.3：代理商 = 同行公司 —— 一张列表 + 一个弹窗，页面不带功能说明文字；
+   v15.2.4：类型 1 总部 / 2 分公司 / 3 代理 可编辑、海鸥客户 ID 选填、同行可删）。
+   接口不变：/api/agents* 全体员工；/api/peer/staff/companies|accounts|audit 只有管理员（两个管理员页签与「新增」按角色放出）。 */
+      .wrap {
+        margin: 0 auto;
+        padding: 20px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .ac-tabs {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        align-items: center;
+        margin-bottom: 14px;
+      }
+      .ac-tabs .chip {
+        font-size: 13px;
+        padding: 7px 14px;
+      }
+      .ac-message {
+        font-size: 13px;
+        line-height: 1.7;
+        border-radius: 10px;
+        padding: 10px 14px;
+        margin-bottom: 14px;
+        background: var(--success-soft);
+        color: var(--success);
+        border: 1px solid transparent;
+      }
+      .ac-message.err {
+        background: var(--danger-soft);
+        color: var(--danger);
+      }
+      .ac-card {
+        border: 1px solid var(--card-border);
+        border-radius: var(--radius);
+        background: var(--card);
+        box-shadow: var(--shadow);
+        padding: 18px 20px;
+        min-width: 0;
+      }
+      .ac-card h3 {
+        margin: 0 0 12px;
+        font-size: 15px;
+      }
+      .ac-grid {
+        display: grid;
+        grid-template-columns: minmax(300px, 400px) minmax(0, 1fr);
+        gap: 16px;
+        align-items: start;
+      }
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 12px;
+      }
+      .toolbar.end {
+        justify-content: flex-end;
+      }
+      .toolbar .btn {
+        flex: none;
+      }
+      .toolbar .filter {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        color: var(--text-3);
+      }
+      .toolbar .filter select {
+        padding: 5px 8px;
+        border-radius: 7px;
+        border: 1px solid var(--card-border);
+        background: var(--card);
+        color: var(--text);
+        font-size: 12px;
+      }
+      .table-card {
+        border: 1px solid var(--card-border);
+        border-radius: 10px;
+        overflow: auto;
+      }
+      table.ac {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+      }
+      table.ac th,
+      table.ac td {
+        padding: 8px 12px;
+        text-align: left;
+        border-bottom: 1px solid var(--card-border);
+        vertical-align: middle;
+      }
+      table.ac th {
+        background: var(--bg-soft);
+        color: var(--text-2);
+        font-weight: 600;
+        white-space: nowrap;
+        font-size: 12px;
+      }
+      table.ac tr:last-child td {
+        border-bottom: none;
+      }
+      table.ac tr:hover td {
+        background: var(--gray-soft);
+      }
+      table.ac .sub {
+        font-size: 11px;
+        color: var(--text-3);
+        margin-top: 2px;
+        overflow-wrap: anywhere;
+      }
+      table.ac .ops {
+        white-space: nowrap;
+      }
+      table.ac .ops .btn {
+        margin-right: 4px;
+      }
+      .mono {
+        font-family: var(--mono);
+        font-size: 12px;
+      }
+      .empty {
+        padding: 28px;
+        text-align: center;
+        color: var(--text-3);
+        font-size: 12px;
+      }
+      .ag-name {
+        font-weight: 600;
+        color: var(--text);
+      }
+      .ag-en {
+        font-weight: 400;
+        font-size: 11px;
+        color: var(--text-3);
+        margin-top: 2px;
+      }
+      .ag-prefix {
+        font-family: var(--mono);
+        font-size: 12px;
+      }
+      .ag-bill {
+        white-space: normal;
+      }
+      .ag-chip {
+        display: inline-block;
+        font-size: 11px;
+        line-height: 1.5;
+        padding: 0 6px;
+        margin: 1px 3px 1px 0;
+        border-radius: 9px;
+        border: 1px solid var(--card-border);
+        white-space: nowrap;
+      }
+      .ag-chip.on {
+        color: var(--success);
+        background: var(--success-soft);
+        border-color: transparent;
+      }
+      .ag-chip.off {
+        color: var(--text-3);
+      }
+      .tag {
+        display: inline-block;
+        font-size: 11px;
+        line-height: 1.6;
+        padding: 0 8px;
+        border-radius: 10px;
+        background: var(--gray-soft);
+        color: var(--text-2);
+        white-space: nowrap;
+      }
+      .tag.on {
+        background: var(--success-soft);
+        color: var(--success);
+      }
+      .tag.off {
+        background: var(--danger-soft);
+        color: var(--danger);
+      }
+      .tag.kind1 {
+        background: var(--primary-soft);
+        color: var(--primary);
+      }
+      .tag.kind2 {
+        background: var(--info-soft);
+        color: var(--info);
+      }
+      .tag.kind3 {
+        background: var(--teal-soft);
+        color: var(--teal);
+      }
+      .tag.plain {
+        background: transparent;
+        border: 1px dashed var(--card-border);
+        color: var(--text-3);
+      }
+      .icon-btn {
+        border: none;
+        background: none;
+        cursor: pointer;
+        font-size: 15px;
+        padding: 2px 4px;
+        line-height: 1;
+      }
+      .icon-btn:hover {
+        opacity: 0.7;
+      }
+      .form-item {
+        margin-bottom: 12px;
+      }
+      .form-item label i {
+        font-style: normal;
+        color: var(--danger);
+      }
+      .form-item input:disabled,
+      .form-item select:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+      }
+      .form-actions {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+        margin-top: 14px;
+      }
+      .form-msg {
+        font-size: 12px;
+        line-height: 1.7;
+        border-radius: 8px;
+        padding: 8px 12px;
+        margin-top: 10px;
+        background: var(--success-soft);
+        color: var(--success);
+      }
+      .form-msg.err {
+        background: var(--danger-soft);
+        color: var(--danger);
+      }
+      .agent-sec {
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--text);
+        margin: 18px 0 10px;
+        padding-bottom: 6px;
+        border-bottom: 1px solid var(--card-border);
+      }
+      .agent-sec:first-child {
+        margin-top: 0;
+      }
+      .agent-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px 14px;
+      }
+      .agent-grid.agent-grid-3 {
+        grid-template-columns: repeat(3, 1fr);
+      }
+      .agent-grid .full {
+        grid-column: 1 / -1;
+      }
+      .agent-grid .form-item {
+        margin-bottom: 0;
+      }
+      .agent-img {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .agent-img-preview {
+        width: 96px;
+        height: 96px;
+        flex: none;
+        border: 1px dashed var(--card-border);
+        border-radius: 8px;
+        background: var(--bg-soft);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+      }
+      .agent-img-preview img {
+        max-width: 100%;
+        max-height: 100%;
+        object-fit: contain;
+      }
+      .agent-img-preview span {
+        font-size: 12px;
+        color: var(--text-3);
+      }
+      .agent-img-ops {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+      }
+      .agent-img-ops label.btn {
+        margin: 0;
+        cursor: pointer;
+      }
+      .agent-img-meta {
+        flex-basis: 100%;
+        font-size: 11px;
+        color: var(--text-3);
+        overflow-wrap: anywhere;
+      }
+      .audit-tools {
+        display: flex;
+        gap: 10px;
+        align-items: flex-end;
+        flex-wrap: wrap;
+        margin-bottom: 12px;
+      }
+      .audit-tools .form-item {
+        margin: 0;
+        min-width: 220px;
+      }
+      .audit-more {
+        margin-top: 12px;
+      }
+      @media (max-width: 900px) {
+        .ac-grid {
+          grid-template-columns: 1fr;
+        }
+        .agent-grid,
+        .agent-grid.agent-grid-3 {
+          grid-template-columns: 1fr;
+        }
+        .toolbar {
+          flex-direction: column;
+          align-items: stretch;
+        }
+      }
+    </style>
+    <link rel="stylesheet" href="../tms-shell.css?v=2026110202" />
+    <script src="../tms-shell.js?v=20261110" defer></script>
+  </head>
+  <body class="tms-shell">
+    <div class="app">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-text">
+            <div class="brand-sub">代理商管理</div>
+          </div>
+        </div>
+        <div class="top-actions">
+          <span
+            id="topUser"
+            style="font-size: 12px; color: var(--text-3); margin-right: 8px"
+          ></span>
+          <button
+            class="btn btn-ghost"
+            id="btnLogout"
+            style="font-size: 12px; margin-right: 6px"
+          >
+            🚪 退出
+          </button>
+          <button class="btn btn-ghost" id="themeToggle">🌙</button>
+        </div>
+      </header>
+
+      <main class="wrap">
+        <!-- 页签：「代理商」全体员工；「同行账号 / 账号管理记录」只有管理员（接口本来就是 admin_required）。 -->
+        <div class="ac-tabs" role="tablist" aria-label="代理商管理">
+          <button
+            type="button"
+            class="chip active"
+            role="tab"
+            data-ac-view="agents"
+            id="tabAgents"
+            aria-selected="true"
+          >
+            🏷️ 代理商
+          </button>
+          <button
+            type="button"
+            class="chip"
+            role="tab"
+            data-ac-view="accounts"
+            id="tabAccounts"
+            aria-selected="false"
+            hidden
+          >
+            👤 同行账号
+          </button>
+          <button
+            type="button"
+            class="chip"
+            role="tab"
+            data-ac-view="audit"
+            id="tabAudit"
+            aria-selected="false"
+            hidden
+          >
+            📜 账号管理记录
+          </button>
+        </div>
+        <div id="acMessage" class="ac-message" role="status" hidden></div>
+
+        <!-- ① 代理商 = 同行公司：一张列表（管理员：同行公司 + 还没建成同行的代理商；普通员工：代理商） -->
+        <section class="ac-view" id="view-agents" role="tabpanel">
+          <div class="ac-card">
+            <div class="toolbar end">
+              <button class="btn btn-ghost btn-sm" id="admin-refresh">
+                🔄 刷新
+              </button>
+              <button class="btn btn-primary btn-sm" id="btnAgentAdd" hidden>
+                ➕ 新增
+              </button>
+            </div>
+            <div id="agentList"><div class="empty">加载中…</div></div>
+          </div>
+        </section>
+
+        <!-- ② 同行账号（管理员） -->
+        <section class="ac-view" id="view-accounts" role="tabpanel" hidden>
+          <div class="ac-grid">
+            <div class="ac-card">
+              <h3>开通同行账号</h3>
+              <form id="account-form" autocomplete="off">
+                <div class="form-item">
+                  <label for="account-company">所属公司 <i>*</i></label>
+                  <select
+                    id="account-company"
+                    name="company_id"
+                    required
+                  ></select>
+                </div>
+                <div class="form-item">
+                  <label for="account-username">登录账号 <i>*</i></label>
+                  <input
+                    id="account-username"
+                    name="username"
+                    autocomplete="off"
+                    required
+                    minlength="1"
+                    maxlength="64"
+                    pattern="(?:[0-9]{1,32}|[A-Za-z0-9][A-Za-z0-9_.@+\-]{2,63})"
+                  />
+                </div>
+                <div class="form-item">
+                  <label for="account-display">显示名称</label>
+                  <input
+                    id="account-display"
+                    name="display_name"
+                    maxlength="80"
+                  />
+                </div>
+                <div class="form-item">
+                  <label for="account-password">初始密码 <i>*</i></label>
+                  <input
+                    id="account-password"
+                    name="password"
+                    type="password"
+                    autocomplete="new-password"
+                    required
+                    minlength="8"
+                    maxlength="128"
+                  />
+                </div>
+                <div
+                  id="account-message"
+                  class="form-msg"
+                  role="alert"
+                  hidden
+                ></div>
+                <div class="form-actions">
+                  <button
+                    class="btn btn-primary"
+                    type="submit"
+                    id="account-submit"
+                  >
+                    开通账号
+                  </button>
+                </div>
+              </form>
+            </div>
+            <div class="ac-card">
+              <div class="toolbar">
+                <h3 style="margin: 0">同行账号</h3>
+                <label class="filter"
+                  >公司
+                  <select
+                    id="accounts-company-filter"
+                    aria-label="按公司筛选同行账号"
+                  >
+                    <option value="">全部公司</option>
+                  </select></label
+                >
+              </div>
+              <div id="accounts-list"><div class="empty">加载中…</div></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ③ 账号管理记录（管理员；只读、从不显示凭据） -->
+        <section class="ac-view" id="view-audit" role="tabpanel" hidden>
+          <div class="ac-card" id="account-audit-card">
+            <h3 id="account-audit-title">账号管理记录</h3>
+            <div class="audit-tools">
+              <div class="form-item">
+                <label for="audit-company">同行公司</label
+                ><select id="audit-company">
+                  <option value="">全部公司</option>
+                </select>
+              </div>
+              <button
+                id="audit-refresh"
+                class="btn btn-ghost btn-sm"
+                type="button"
+              >
+                🔄 刷新
+              </button>
+            </div>
+            <div id="audit-message" class="form-msg" role="status" hidden></div>
+            <div id="account-audit-list" aria-live="polite">
+              <div class="empty">加载中…</div>
+            </div>
+            <button
+              id="audit-more"
+              class="btn btn-ghost btn-sm audit-more"
+              type="button"
+              hidden
+            >
+              加载更早记录
+            </button>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- 代理商 / 同行公司共用的新增 / 编辑弹窗：脚本按模式显隐各格（agentCodeItem / agentHaiouItem 只有同行公司；类型 agentKindItem 每种模式都有，
+     总部只有虾远、它与挂在虾远下的老分公司类型不可改；agentPrefixItem / agentShortNameItem / agentBillSections 老分公司没有）。
+     账单资料字段与 core/agent_bill.TEXT_KEYS 一致。 -->
+    <div class="modal-mask" id="agentMask" style="display: none">
+      <div class="modal" style="max-width: 860px">
+        <div class="modal-head">
+          <h3 id="agentTitle">新增</h3>
+          <button class="modal-close" id="agentClose" type="button">×</button>
+        </div>
+        <div class="modal-body" id="agentEditView">
+          <div class="agent-sec">基本信息</div>
+          <div class="agent-grid agent-grid-3">
+            <div class="form-item" id="agentKindItem">
+              <label for="agentKind">类型 <i>*</i></label>
+              <select id="agentKind">
+                <option value="1">总部</option>
+                <option value="2">分公司</option>
+                <option value="3">代理</option>
+              </select>
+            </div>
+            <div class="form-item">
+              <label for="agentFullName">名称 <i>*</i></label>
+              <input id="agentFullName" type="text" maxlength="100" />
+            </div>
+            <div class="form-item" id="agentCodeItem" hidden>
+              <label for="agentCode">公司代码 <i>*</i></label>
+              <input
+                id="agentCode"
+                type="text"
+                maxlength="40"
+                pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,39}"
+                autocapitalize="characters"
+              />
+            </div>
+            <div class="form-item" id="agentHaiouItem" hidden>
+              <label for="agentHaiou">海鸥客户 ID <i>*</i></label>
+              <input
+                id="agentHaiou"
+                type="text"
+                inputmode="numeric"
+                pattern="[0-9]{1,32}"
+                maxlength="32"
+              />
+            </div>
+            <div class="form-item" id="agentPrefixItem">
+              <label for="agentPrefix">订单号前缀 <i>*</i></label>
+              <input
+                id="agentPrefix"
+                type="text"
+                maxlength="8"
+                autocapitalize="characters"
+              />
+            </div>
+            <div class="form-item" id="agentShortNameItem">
+              <label for="agentShortName">简称</label>
+              <input id="agentShortName" type="text" maxlength="50" />
+            </div>
+          </div>
+
+          <div id="agentBillSections">
+            <div class="agent-sec">账单抬头</div>
+            <div class="agent-grid">
+              <div class="form-item full">
+                <label for="agentEnglishName">英文全称</label>
+                <input id="agentEnglishName" type="text" maxlength="200" />
+              </div>
+              <div class="form-item full">
+                <label>Logo</label>
+                <div class="agent-img" data-kind="logo"></div>
+              </div>
+            </div>
+
+            <div class="agent-sec">对公账户</div>
+            <div class="agent-grid">
+              <div class="form-item">
+                <label for="agentBankAccount">对公账户</label>
+                <input
+                  id="agentBankAccount"
+                  type="text"
+                  maxlength="64"
+                  inputmode="numeric"
+                />
+              </div>
+              <div class="form-item">
+                <label for="agentBankAccountName">对公账户名</label>
+                <input id="agentBankAccountName" type="text" maxlength="100" />
+              </div>
+              <div class="form-item">
+                <label for="agentBankName">开户行</label>
+                <input id="agentBankName" type="text" maxlength="100" />
+              </div>
+              <div class="form-item">
+                <label for="agentBankCode">行号</label>
+                <input
+                  id="agentBankCode"
+                  type="text"
+                  maxlength="32"
+                  inputmode="numeric"
+                />
+              </div>
+            </div>
+
+            <div class="agent-sec">收款码</div>
+            <div class="agent-grid">
+              <div class="form-item">
+                <label>微信收款码</label>
+                <div class="agent-img" data-kind="wechat_qr"></div>
+              </div>
+              <div class="form-item">
+                <label>支付宝收款码</label>
+                <div class="agent-img" data-kind="alipay_qr"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button class="btn btn-ghost" id="agentCancel" type="button">
+            取消
+          </button>
+          <button class="btn btn-primary" id="agentSave" type="button">
+            保存
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 同行账号编辑弹窗（显示名称 / 重置密码） -->
+    <div class="modal-mask" id="accountMask" style="display: none">
+      <div class="modal" style="max-width: 460px">
+        <div class="modal-head">
+          <h3 id="accountTitle">编辑账号</h3>
+          <button class="modal-close" id="accountClose" type="button">×</button>
+        </div>
+        <div class="modal-body">
+          <div class="form-item">
+            <label for="accountDisplayName">显示名称</label>
+            <input id="accountDisplayName" type="text" maxlength="80" />
+          </div>
+          <div class="form-item">
+            <label for="accountPassword">重置密码</label>
+            <input
+              id="accountPassword"
+              type="password"
+              autocomplete="new-password"
+              minlength="8"
+              maxlength="128"
+            />
+          </div>
+          <div
+            id="accountEditMessage"
+            class="form-msg err"
+            role="alert"
+            hidden
+          ></div>
+        </div>
+        <div class="modal-foot">
+          <button class="btn btn-ghost" id="accountCancel" type="button">
+            取消
+          </button>
+          <button class="btn btn-primary" id="accountSave" type="button">
+            保存账号
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast"></div>
+    <!-- 缓存串：与库存页 / 打单页一个做法（/static 实发 no-store，这串只是兜底挡中间代理）。
+     改了 app.js 之后**必须**涨这里的版本号。 -->
+    <script src="../agents/app.js?v=20261110"></script>
+  </body>
+</html>

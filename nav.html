@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>虾远 TMS / OMS · 原型导航</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  background:#F4F2F0; color:#1C1F26; padding:40px 32px 60px;
+  border-top:3px solid transparent; border-image:linear-gradient(90deg,#1D6FA3,#E05742) 1;
+}
+.wrap { max-width:1180px; margin:0 auto; }
+header { margin-bottom:28px; }
+h1 { font-size:24px; letter-spacing:.5px; }
+h1 span { background:linear-gradient(135deg,#1D6FA3,#E05742); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; }
+.sub { font-size:13px; color:#8E939E; margin-top:6px; }
+.meta { display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; }
+.badge { font-size:11.5px; padding:3px 10px; border-radius:999px; background:#fff; border:1px solid #E2DED8; color:#5A5F6B; }
+.group { margin-bottom:26px; }
+.group h2 { font-size:14px; color:#1D6FA3; margin-bottom:12px; padding-left:2px; }
+.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(268px,1fr)); gap:14px; }
+.card {
+  display:block; background:#fff; border:1px solid #E2DED8; border-radius:14px;
+  padding:16px 18px; text-decoration:none; color:inherit;
+  box-shadow:0 1px 3px rgba(24,20,16,.05),0 8px 24px rgba(24,20,16,.04);
+  transition:transform .15s,box-shadow .15s,border-color .15s;
+}
+.card:hover { transform:translateY(-3px); box-shadow:0 4px 14px rgba(24,20,16,.08),0 20px 50px rgba(24,20,16,.12); border-color:#1D6FA3; }
+.card .t { font-size:14.5px; font-weight:700; display:flex; align-items:center; gap:8px; }
+.card .d { font-size:12px; color:#8E939E; margin-top:7px; line-height:1.6; }
+.card .p { font-size:11px; color:#B0B5BE; margin-top:9px; font-family:Consolas,monospace; }
+footer { margin-top:34px; font-size:12px; color:#8E939E; line-height:1.8; }
+footer b { color:#5A5F6B; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1><span>虾远 TMS / OMS</span> · 原型导航</h1>
+    <div class="sub">基于 2026-11-10 完整部署源码拆分，保留原界面样式与交互，数据已脱敏（模拟值）</div>
+    <div class="meta">
+      <span class="badge">21 个页面</span>
+      <span class="badge">柜子 40 · 订单 2462</span>
+      <span class="badge">轨迹模板 68</span>
+      <span class="badge">偏远邮编 2000</span>
+      <span class="badge">不联网 · 不写库</span>
+    </div>
+  </header>
+
+  <div class="group">
+    <h2>业务模块</h2>
+    <div class="grid">
+      <a class="card" href="index.html">
+        <div class="t">📦 货柜与订单</div>
+        <div class="d">柜子总览、柜子详情、订单明细、轨迹与状态统计、卡航车辆定位</div>
+        <div class="p">index.html</div>
+      </a>
+      <a class="card" href="inventory/index.html">
+        <div class="t">🏬 库存管理</div>
+        <div class="d">库存明细、分类统计、组柜出库、批量打单、编辑与分箱</div>
+        <div class="p">inventory/index.html</div>
+      </a>
+      <a class="card" href="warehouse/index.html">
+        <div class="t">🏬 仓库管理</div>
+        <div class="d">只读查询：仓库包裹、移仓管理、移仓班次、仓库与人员</div>
+        <div class="p">warehouse/index.html</div>
+      </a>
+      <a class="card" href="ship123/index.html">
+        <div class="t">🖨️ 末端打单</div>
+        <div class="d">订单列表、试算选品、非超大件筛选、渠道切换、面单获取</div>
+        <div class="p">ship123/index.html</div>
+      </a>
+      <a class="card" href="peer/staff.html">
+        <div class="t">🤝 同行预报与集包</div>
+        <div class="d">员工端批量预报、集包、地址回填与绑定管理</div>
+        <div class="p">peer/staff.html</div>
+      </a>
+      <a class="card" href="agents/index.html">
+        <div class="t">🏷️ 代理商管理</div>
+        <div class="d">代理商档案、前缀映射、图片与账户维护</div>
+        <div class="p">agents/index.html</div>
+      </a>
+      <a class="card" href="admins/index.html">
+        <div class="t">👤 管理员管理</div>
+        <div class="d">TMS 员工账号与密码管理</div>
+        <div class="p">admins/index.html</div>
+      </a>
+    </div>
+  </div>
+
+  <div class="group">
+    <h2>工具</h2>
+    <div class="grid">
+      <a class="card" href="tracking-editor/index.html">
+        <div class="t">✏️ 轨迹编辑</div>
+        <div class="d">轨迹模板库、订单绑定、轨迹预览、生成下月模板</div>
+        <div class="p">tracking-editor/index.html</div>
+      </a>
+      <a class="card" href="remote_postcodes/index.html">
+        <div class="t">📮 偏远邮编</div>
+        <div class="d">物流商邮编规则、前缀/精确/范围匹配、批量导入</div>
+        <div class="p">remote_postcodes/index.html</div>
+      </a>
+      <a class="card" href="unreachable_postcodes/index.html">
+        <div class="t">🚫 不可达邮编</div>
+        <div class="d">物流商不派送区域的邮编维护</div>
+        <div class="p">unreachable_postcodes/index.html</div>
+      </a>
+    </div>
+  </div>
+
+  <div class="group">
+    <h2>客户端与查询</h2>
+    <div class="grid">
+      <a class="card" href="peer/index.html">
+        <div class="t">💼 OMS 客户端</div>
+        <div class="d">客户下单、批量预报、订单查询、轨迹与定位查看</div>
+        <div class="p">peer/index.html</div>
+      </a>
+      <a class="card" href="tracking/customer.html">
+        <div class="t">🗺️ 客户轨迹查询</div>
+        <div class="d">按单号查询轨迹与地图展示</div>
+        <div class="p">tracking/customer.html</div>
+      </a>
+      <a class="card" href="senyutong/tracker.html">
+        <div class="t">📍 森宇通轨迹</div>
+        <div class="d">森宇通渠道轨迹地图追踪</div>
+        <div class="p">senyutong/tracker.html</div>
+      </a>
+      <a class="card" href="tracking/index.html">
+        <div class="t">📋 轨迹查询列表</div>
+        <div class="d">内部轨迹查询与结果列表</div>
+        <div class="p">tracking/index.html</div>
+      </a>
+    </div>
+  </div>
+
+  <div class="group">
+    <h2>销售门户</h2>
+    <div class="grid">
+      <a class="card" href="search/portal.html">
+        <div class="t">🌐 销售门户</div>
+        <div class="d">客户自助下单、运价与出库计划查看</div>
+        <div class="p">search/portal.html</div>
+      </a>
+      <a class="card" href="search/plan.html">
+        <div class="t">📅 出库计划</div>
+        <div class="d">批次出库计划与待发货明细</div>
+        <div class="p">search/plan.html</div>
+      </a>
+      <a class="card" href="search/pending.html">
+        <div class="t">⏳ 待处理</div>
+        <div class="d">待确认、待补资料的订单</div>
+        <div class="p">search/pending.html</div>
+      </a>
+      <a class="card" href="search/receipts_backfill.html">
+        <div class="t">🧾 回单补录</div>
+        <div class="d">签收回单上传与补录</div>
+        <div class="p">search/receipts_backfill.html</div>
+      </a>
+      <a class="card" href="search/login.html">
+        <div class="t">🔑 门户登录</div>
+        <div class="d">销售门户登录页</div>
+        <div class="p">search/login.html</div>
+      </a>
+      <a class="card" href="search/change-password.html">
+        <div class="t">🔒 修改密码</div>
+        <div class="d">门户账号密码修改</div>
+        <div class="p">search/change-password.html</div>
+      </a>
+    </div>
+  </div>
+
+  <div class="group">
+    <h2>入口</h2>
+    <div class="grid">
+      <a class="card" href="login.html">
+        <div class="t">🔐 登录页</div>
+        <div class="d">TMS 员工端登录（原型中可直接进入任意页面）</div>
+        <div class="p">login.html</div>
+      </a>
+    </div>
+  </div>
+
+  <footer>
+    <b>使用说明：</b>所有页面已注入本地 Mock 接口层，直接双击即可打开，无需启动后端。<br>
+    <b>数据说明：</b>柜子、订单、轨迹模板、偏远邮编均为线上接口真实快照；打单、代理商、管理员、库存明细因涉及敏感数据仅保留界面结构。<br>
+    <b>交互说明：</b>新增/编辑/删除等写操作返回模拟成功，不会落库；导出类按钮为原型模拟，不生成文件。
+  </footer>
+</div>
+</body>
+</html>

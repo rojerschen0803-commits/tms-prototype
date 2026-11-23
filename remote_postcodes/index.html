@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<script src="../mock-data.js"></script>
+<script src="../mock-api.js"></script>
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>虾远国际 · 偏远邮编管理</title>
+<link rel="stylesheet" href="../style.css?v=5">
+<style>
+.wrap { margin: 0 auto; padding: 20px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+.toolbar .spacer { flex: 1; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.table-card { border: 1px solid var(--card-border); border-radius: var(--radius); background: var(--card); overflow: hidden; box-shadow: var(--shadow); }
+table.rp { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.rp th, table.rp td { padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--card-border); }
+table.rp th { background: var(--bg-soft); color: var(--text-2); font-weight: 600; position: sticky; top: 0; }
+table.rp tr:hover td { background: var(--gray-soft); }
+.mono { font-family: var(--mono); }
+/* ⚠️ 必须有一个兜底底色：物流商从 v15.0.13 起可以由运营自己加，
+   新加的那家没有下面任何一条 .carrier-XXX 规则 —— 原来只写了 color:#fff，
+   于是新物流商的徽标是「白字 + 透明底」，在浅色主题下直接看不见。 */
+.carrier-badge { display: inline-block; padding: 2px 8px; border-radius: 5px; font-size: 11px; font-weight: 600; color: #fff; background: #607d8b; }
+.carrier-UPS { background: #8b4513; }
+.carrier-DPD { background: #dc0032; }
+.carrier-DHL { background: #ffcc00; color: #333; }
+.carrier-FEDEX { background: #4d148c; }
+.carrier-GLS { background: #003087; }
+.type-badge { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 11px; background: var(--gray-soft); color: var(--text-2); }
+.form-row { margin-bottom: 12px; }
+.form-row label { display: block; font-size: 12px; color: var(--text-2); margin-bottom: 5px; }
+.form-row input, .form-row select { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--card-border); background: var(--card); color: var(--text); font-size: 13px; }
+.actions button { margin-left: 4px; }
+.empty { padding: 40px; text-align: center; color: var(--text-3); }
+.hint { font-size: 12px; line-height: 1.7; color: var(--text-2); background: var(--bg-soft); border: 1px solid var(--card-border); border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; }
+.chk { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); margin-bottom: 12px; }
+.chk input { width: auto; }
+.result { font-size: 13px; border: 1px solid var(--card-border); border-radius: 8px; padding: 12px; margin-top: 6px; max-height: 300px; overflow: auto; }
+.result .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.result .stat { background: var(--bg-soft); border-radius: 6px; padding: 3px 9px; }
+.result .stat b { color: var(--text); }
+.result .err-list { margin: 6px 0 0; padding-left: 18px; color: var(--danger); }
+.result .err-list li { margin-bottom: 3px; }
+.result .ok-txt { color: var(--success); font-weight: 600; }
+</style>
+<link rel="stylesheet" href="../tms-shell.css?v=20261102">
+<script src="../tms-shell.js?v=2026110401" defer></script>
+</head>
+<body class="tms-shell">
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-text">
+        <div class="brand-sub">偏远邮编管理</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="btn btn-ghost" id="btnLogout" style="font-size:12px;margin-right:6px">🚪 退出</button>
+      <button class="btn btn-ghost" id="themeToggle">🌙</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="toolbar">
+      <h3 style="margin:0">📮 偏远邮编库</h3>
+      <div class="spacer"></div>
+      <input id="keyword" type="text" placeholder="搜索邮编 / 国家 / 备注…" style="padding:7px 10px;border-radius:8px;border:1px solid var(--card-border);background:var(--card);color:var(--text);font-size:13px;width:220px;">
+      <button class="btn btn-primary btn-sm" id="btnSearch">🔍 搜索</button>
+      <button class="btn btn-ghost btn-sm" id="btnTemplate" title="下载批量导入模板（欧洲偏远邮编表）">⬇️ 下载模板</button>
+      <button class="btn btn-ghost btn-sm" id="btnImport" title="从 Excel 批量导入偏远邮编">📥 批量导入</button>
+      <button class="btn btn-ghost btn-sm" id="btnCarriers" title="维护物流商（新增偏远邮编时的物流商下拉就是读这里）">🚚 物流商</button>
+      <button class="btn btn-primary" id="btnAdd">➕ 新增</button>
+    </div>
+
+    <div class="chips" id="carrierChips"></div>
+
+    <div class="table-card">
+      <table class="rp">
+        <thead>
+          <tr>
+            <th>物流商</th><th>国家</th><th>邮编</th><th>类型</th><th>备注</th><th style="width:120px">操作</th>
+          </tr>
+        </thead>
+        <tbody id="tbody">
+          <tr><td colspan="6" class="empty">加载中…</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div id="count" style="font-size:12px;color:var(--text-3);margin-top:10px;"></div>
+  </main>
+</div>
+
+<!-- 新增/编辑弹窗 -->
+<div class="modal-mask" id="editMask" style="display:none">
+  <div class="modal" style="max-width:460px">
+    <div class="modal-head">
+      <h3 id="editTitle">➕ 新增偏远邮编</h3>
+      <button class="modal-close" id="editClose">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <label>物流商</label>
+        <select id="fCarrier">
+          <option value="UPS">UPS</option><option value="DPD">DPD</option>
+          <option value="DHL">DHL</option><option value="FEDEX">FEDEX</option><option value="GLS">GLS</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label>国家（ISO 2 位码，如 ES / DE / PT）</label>
+        <input id="fCountry" type="text" placeholder="ES">
+      </div>
+      <div class="form-row">
+        <label>邮编值（前缀 / 精确邮编 / 范围 start-end）</label>
+        <input id="fValue" type="text" placeholder="35000 或 35000-35900">
+      </div>
+      <div class="form-row">
+        <label>匹配类型</label>
+        <select id="fType">
+          <option value="prefix">prefix（前缀）</option>
+          <option value="exact">exact（精确）</option>
+          <option value="range">range（范围）</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label>备注（可选，如 加那利群岛）</label>
+        <input id="fNote" type="text" placeholder="">
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" id="editCancel">取消</button>
+      <button class="btn btn-primary" id="btnSave">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 物流商管理弹窗（v15.0.13）：这里维护的数据直接驱动上面「新增偏远邮编」的物流商下拉 -->
+<div class="modal-mask" id="carrierMask" style="display:none">
+  <div class="modal" style="max-width:720px">
+    <div class="modal-head">
+      <h3>🚚 物流商管理</h3>
+      <button class="modal-close" id="carrierClose">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="hint">
+        这里的物流商**直接决定**「➕ 新增偏远邮编」里物流商下拉的选项。<br>
+        <b>别名</b>：同一家的其它写法（逗号分隔，如 <span class="mono">DHL Express,DHL 快递</span>）——
+        手填或 Excel 导入时命中别名，会自动归到这一家的标准写法，不会再裂出一个新物流商。<br>
+        <b>停用</b>：不再出现在新增邮编的下拉里，但<b>存量偏远邮编照旧生效</b>。<br>
+        名下还有偏远邮编的物流商<b>不能删除</b>（删了那些邮编就没人认领了）—— 请用「停用」。
+      </div>
+      <div class="toolbar" style="margin-bottom:10px">
+        <input id="cName" type="text" placeholder="物流商名称，如 菜鸟国际" style="padding:7px 10px;border-radius:8px;border:1px solid var(--card-border);background:var(--card);color:var(--text);font-size:13px;width:190px;">
+        <input id="cAliases" type="text" placeholder="别名（可选，逗号分隔）" style="padding:7px 10px;border-radius:8px;border:1px solid var(--card-border);background:var(--card);color:var(--text);font-size:13px;width:220px;">
+        <button class="btn btn-primary btn-sm" id="btnCarrierAdd">➕ 新增物流商</button>
+        <div class="spacer"></div>
+      </div>
+      <div class="table-card">
+        <table class="rp">
+          <thead>
+            <tr>
+              <th>物流商</th><th>别名</th><th style="width:96px">偏远邮编</th>
+              <th style="width:70px">状态</th><th style="width:200px">操作</th>
+            </tr>
+          </thead>
+          <tbody id="carrierTbody">
+            <tr><td colspan="5" class="empty">加载中…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" id="carrierCancel">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 批量导入弹窗 -->
+<div class="modal-mask" id="importMask" style="display:none">
+  <div class="modal" style="max-width:760px">
+    <div class="modal-head">
+      <h3>📥 批量导入偏远邮编</h3>
+      <button class="modal-close" id="importClose">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="hint">
+        表头需包含 <b>物流商 / 国家ISO 2位码 / 匹配类型 / 邮编值</b>（<b>备注</b>可选，列顺序任意）。<br>
+        匹配类型取值：<span class="mono">prefix</span>（前缀）、<span class="mono">exact</span>（精确）、
+        <span class="mono">range</span>（范围，格式 <span class="mono">起始-结束</span>，两端不能再含连字符）。<br>
+        建议先点「下载模板」拿格式样例（表头 + 一条示例行；导入前请把示例行替换成你的数据）。
+      </div>
+      <div class="form-row">
+        <label>Excel 文件（.xlsx / .xlsm）</label>
+        <input id="importFile" type="file" accept=".xlsx,.xlsm">
+      </div>
+      <div class="form-row">
+        <label>导入方式</label>
+        <select id="importMode">
+          <option value="replace">覆盖 —— 文件里出现的「物流商+国家」先整组删除再写入（模板是全量时选这个）</option>
+          <option value="append">追加 —— 只补不删，已存在的记录跳过</option>
+        </select>
+      </div>
+      <label class="chk"><input type="checkbox" id="importPreview" checked> 先预览（只校验、不写库）</label>
+      <div id="importResult" class="result" style="display:none"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" id="importCancel">关闭</button>
+      <button class="btn btn-primary" id="btnImportRun">开始导入</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<!-- 缓存串：与库存页 / 打单页一个做法。本服务的 /static 实发的是
+     no-cache, no-store, must-revalidate，所以这串只是兜底（挡中间代理），
+     但「物流商管理」是新功能，宁可多这一层。 -->
+<script src="../remote_postcodes/app.js?v=20261110"></script>
+</body>
+</html>

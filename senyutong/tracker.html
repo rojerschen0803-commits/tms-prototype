@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<script src="../mock-data.js"></script>
+<script src="../mock-api.js"></script>
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>森煜通 · 物流轨迹查询</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+<style>
+:root {
+  --bg: #f5f7fa;
+  --card: #fff;
+  --text: #1a1a2e;
+  --text2: #666;
+  --text3: #999;
+  --border: #e8ecf1;
+  --primary: #2563eb;
+  --primary-light: #eff6ff;
+  --green: #16a34a;
+  --green-light: #f0fdf4;
+  --red: #ef4444;
+  --radius: 12px;
+  --shadow: 0 1px 3px rgba(0,0,0,0.08);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --text: #f1f5f9;
+    --text2: #94a3b8;
+    --text3: #64748b;
+    --border: #334155;
+    --primary-light: #1e3a5f;
+    --green-light: #14532d;
+  }
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+}
+.header {
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-shadow: var(--shadow);
+}
+.header .logo {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  object-fit: contain;
+}
+.header h1 { font-size: 18px; font-weight: 600; }
+.header span { font-size: 12px; color: var(--text3); }
+
+.container {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 24px 16px;
+}
+
+/* 两栏结果布局 */
+.result-wrap {
+  display: grid;
+  grid-template-columns: 1fr 420px;
+  gap: 20px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .result-wrap { grid-template-columns: 1fr; }
+}
+
+/* 地图 */
+.map-wrap {
+  background: var(--card);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  position: sticky;
+  top: 20px;
+}
+.map-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.map-title { font-size: 14px; font-weight: 600; }
+.map-container { height: 420px; width: 100%; }
+.package-marker { filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3)); }
+[data-theme="dark"] .leaflet-container { background: #1a1a2e; }
+
+.search-box {
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 24px;
+  box-shadow: var(--shadow);
+  margin-bottom: 20px;
+}
+.search-box label {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+  margin-bottom: 10px;
+}
+.search-row {
+  display: flex;
+  gap: 10px;
+}
+.search-row input {
+  flex: 1;
+  padding: 12px 16px;
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+  font-size: 15px;
+  background: var(--bg);
+  color: var(--text);
+  outline: none;
+  transition: border-color 0.2s;
+}
+.search-row input:focus { border-color: var(--primary); }
+.search-row button {
+  padding: 12px 28px;
+  background: var(--primary);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: opacity 0.2s;
+  white-space: nowrap;
+}
+.search-row button:hover { opacity: 0.9; }
+.search-row button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.result-card {
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 24px;
+  box-shadow: var(--shadow);
+}
+.result-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.result-header .xy-no { font-size: 18px; font-weight: 700; letter-spacing: 0.5px; }
+.badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.badge-sea  { background: #dbeafe; color: #1e40af; }
+.badge-rail { background: #fef3c7; color: #92400e; }
+.badge-air, .badge-air_economy  { background: #e0e7ff; color: #3730a3; }
+.badge-truck{ background: #d1fae5; color: #065f46; }
+.badge-box {
+  background: var(--primary-light);
+  color: var(--primary);
+  font-size: 12px;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-weight: 500;
+}
+.transfer-list {
+  font-size: 12px;
+  color: var(--text3);
+  margin-left: 4px;
+}
+.transfer-list .transfer-values {
+  font-family: "SF Mono", "Consolas", monospace;
+  background: var(--bg);
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--text2);
+}
+
+/* 尾程承运商信息 */
+.carrier-list {
+  width: 100%;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+}
+.carrier-item {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  font-size: 13px;
+  margin-bottom: 4px;
+}
+.carrier-item:last-child { margin-bottom: 0; }
+.carrier-link {
+  color: var(--primary);
+  text-decoration: none;
+  font-weight: 500;
+  transition: opacity 0.2s;
+}
+.carrier-link:hover { opacity: 0.8; text-decoration: underline; }
+.carrier-name {
+  color: var(--text);
+  font-weight: 500;
+}
+.carrier-tel {
+  color: var(--text2);
+  font-size: 12px;
+  font-family: "SF Mono", "Consolas", monospace;
+  background: var(--bg);
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+
+.timeline { position: relative; padding-left: 28px; }
+.timeline::before {
+  content: "";
+  position: absolute;
+  left: 8px;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  background: var(--border);
+}
+
+.timeline-item {
+  position: relative;
+  padding: 12px 0;
+}
+.timeline-item:last-child { padding-bottom: 0; }
+
+.timeline-dot {
+  position: absolute;
+  left: -24px;
+  top: 16px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 3px solid;
+  background: var(--card);
+  z-index: 1;
+}
+.dot-done { border-color: var(--primary); background: var(--primary); }
+.dot-pending { border-color: var(--border); background: var(--card); }
+.dot-current { border-color: var(--red); background: var(--red); animation: pulse-current 2s infinite; }
+.dot-17track { border-color: var(--green); background: var(--green-light); }
+@keyframes pulse-current {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(239,68,68,.4); }
+  50% { box-shadow: 0 0 0 8px rgba(239,68,68,0); }
+}
+
+.timeline-date {
+  font-size: 12px;
+  color: var(--text3);
+  margin-bottom: 3px;
+}
+.timeline-text {
+  font-size: 14px;
+  color: var(--text);
+  line-height: 1.5;
+}
+.timeline-meta {
+  font-size: 12px;
+  margin-top: 3px;
+}
+.timeline-meta.delay { color: #f59e0b; }
+.timeline-meta.cleared { color: var(--green); }
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 0 16px 28px;
+  color: var(--text3);
+  font-size: 12px;
+}
+.divider::before, .divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+.divider.sub {
+  padding: 10px 0 10px 28px;
+  font-size: 11px;
+}
+.divider.sub::before, .divider.sub::after {
+  height: 1px;
+  background: var(--border);
+  opacity: 0.5;
+}
+
+.empty-state {
+  text-align: center;
+  padding: 48px 20px;
+  color: var(--text3);
+}
+.empty-state .icon { font-size: 48px; margin-bottom: 12px; }
+.empty-state h3 { font-size: 16px; color: var(--text2); margin-bottom: 6px; }
+.empty-state p { font-size: 13px; }
+
+.loading { text-align: center; padding: 32px; color: var(--text3); }
+.spinner {
+  display: inline-block;
+  width: 24px; height: 24px;
+  border: 3px solid var(--border);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  margin-bottom: 8px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.error-msg {
+  background: #fef2f2;
+  border-left: 3px solid var(--red);
+  padding: 12px 16px;
+  border-radius: 6px;
+  color: #b91c1c;
+  font-size: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  .error-msg { background: #3b1111; }
+  .badge-sea  { background: #1e3a5f; color: #93c5fd; }
+  .badge-rail { background: #422006; color: #fcd34d; }
+  .badge-air, .badge-air_economy  { background: #1e1b4b; color: #a5b4fc; }
+  .badge-truck{ background: #14532d; color: #86efac; }
+}
+
+.footer {
+  text-align: center;
+  padding: 24px;
+  font-size: 11px;
+  color: var(--text3);
+}
+
+/* v15.0.6：页脚固定在视口底部（滚动时一直可见）。
+   v15.0.23 起本页是森煜通自己的文件（不再与另一个品牌共用模板），
+   选择器仍保留 body.brand-senyutong 前缀，与原来逐字相同。
+   固定定位必须自带背景与上边框：页脚原来是透明的，浮在滚动内容之上会和
+   时间轴叠字、看不清。body 的 padding-bottom 留出等高空间，
+   保证时间轴最后一条和地图底部不被这条栏盖住。
+   z-index 500：地图容器 .map-wrap 是 position:sticky，本身就是一个层叠上下文，
+   leaflet 内部那些 z-index（控件 800、面板 400）都被关在里面出不来，
+   所以这里给个正值就足以盖住它。 */
+body.brand-senyutong { padding-bottom: 52px; }
+body.brand-senyutong .footer {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 14px 20px;
+  background: var(--bg);
+  border-top: 1px solid var(--border);
+  z-index: 500;
+}
+</style>
+</head>
+<body class="brand-senyutong">
+
+<div class="header">
+  <img class="logo" src="../senyutong.png?v=1" alt="森煜通">
+  <div>
+    <h1>森煜通</h1>
+    <span>物流轨迹查询</span>
+  </div>
+</div>
+
+<div class="container">
+  <div class="search-box">
+    <label>请输入您的订单号（SYT号）查询物流轨迹</label>
+    <div class="search-row">
+      <input id="xyInput" type="text" placeholder="例如：SYT66666666666" autofocus>
+      <button id="btnSearch">查询</button>
+    </div>
+  </div>
+
+  <div id="resultArea">
+    <div class="empty-state">
+      <div class="icon">🔍</div>
+      <h3>输入订单号开始查询</h3>
+      <p>输入您的 SYT 订单号，即可查看完整的物流轨迹信息</p>
+    </div>
+  </div>
+</div>
+
+<div class="footer">森煜通 © 2026 · 物流轨迹实时查询</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="../senyutong/tracker.js?v=20261110-qingtian20261103"></script>
+</body>
+</html>

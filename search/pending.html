@@ -1,0 +1,2494 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<script src="../mock-data.js"></script>
+<script src="../mock-api.js"></script>
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>待支付订单 · 虾远国际销售查询门户</title>
+<link rel="stylesheet" href="style.css?v=2">
+<style>
+.stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 14px; }
+.stat-card { background: var(--card); border: 1px solid var(--card-border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px 20px; text-align: center; }
+.stat-card .stat-label { font-size: 13px; color: var(--text-2); margin-bottom: 8px; }
+.stat-card .stat-value { font-size: 28px; font-weight: 700; color: var(--primary); }
+.stat-card .stat-unit { font-size: 11px; color: var(--text-3); margin-top: 4px; }
+
+.filter-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+.chip { padding: 7px 16px; border-radius: 16px; font-size: 13px; cursor: pointer; border: 1px solid var(--card-border); background: var(--card); color: var(--text-2); }
+.chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+.badge-pending { background: var(--warn-soft); color: var(--warn); }
+.badge-priced { background: var(--success-soft); color: var(--success); }
+.badge-moved { background: var(--bg-soft); color: var(--text-3); }
+/* v15.0.15：「代理商」列点得开（弹窗改归属）。命中代理商时仍叠 .badge-priced，
+   所以这一条只负责「看得出能点」，不改已有的配色。 */
+.agent-cell { display: inline-block; padding: 1px 7px; border-radius: 5px; font-size: 12px; cursor: pointer; color: var(--text-3); border: 1px dashed transparent; }
+.agent-cell:hover { border-color: var(--card-border); background: var(--bg-soft); }
+/* v14.5.16：原负责人已离职 —— 任何销售可接手（填单价 / 改价 / 上传截图） */
+.badge-resigned { background: var(--bg-soft); color: var(--danger); border: 1px dashed var(--danger); }
+.badge-cod { display: inline-block; padding: 1px 7px; border-radius: 5px; font-size: 11px; margin-left: 6px; background: #fff3e0; color: #e65100; border: 1px solid #ffb74d; font-weight: 600; }
+.badge-paytype { display: inline-block; padding: 1px 7px; border-radius: 5px; font-size: 11px; margin-left: 6px; background: #eef7ee; color: #2e7d32; border: 1px solid #a5d6a7; font-weight: 600; }
+.badge-invoice { display: inline-block; padding: 1px 7px; border-radius: 5px; font-size: 11px; margin-left: 6px; background: #f3e5f5; color: #7b1fa2; border: 1px solid #ce93d8; font-weight: 600; }
+.badge-oversize { display: inline-block; padding: 1px 7px; border-radius: 5px; font-size: 11px; margin-left: 6px; background: #e8f0fe; color: #1d6fa3; border: 1px solid #90b8d9; font-weight: 600; }
+.badge-unload { display: inline-block; padding: 1px 7px; border-radius: 5px; font-size: 11px; margin-left: 6px; background: #FDECEA; color: #c62828; border: 1px solid #ef9a9a; font-weight: 600; }
+.badge-auditing { background: var(--warn-soft); color: var(--warn); }
+.badge-approved { background: var(--success-soft); color: var(--success); }
+.badge-rejected { background: #FDECEA; color: var(--danger); }
+
+.badge-remote { display: inline-block; padding: 1px 6px; border-radius: 5px; font-size: 11px; margin-left: 6px; background: #fff3e0; color: #e65100; border: 1px solid #ffb74d; }
+
+.note-mark { display: inline-block; margin-left: 4px; font-size: 12px; cursor: help; opacity: .8; }
+.note-mark:hover { opacity: 1; }
+
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-danger:hover { opacity: .85; }
+
+.pack-head { cursor: pointer; user-select: none; }
+.pack-head:hover { color: var(--primary); }
+.pack-label { font-size: 11px; color: var(--coral); margin-left: 4px; }
+
+/* 双月历日期范围 */
+.daterange-pop { position: fixed; z-index: 9999; background: var(--card); border: 1px solid var(--card-border); border-radius: 12px; box-shadow: var(--shadow); padding: 14px; min-width: 500px; }
+.dr-body { display: flex; gap: 18px; }
+.dr-cal { flex: 1; }
+.dr-cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.dr-cal-head .dr-month { font-size: 13px; font-weight: 600; }
+.dr-nav { width: 26px; height: 26px; border: 1px solid var(--card-border); background: transparent; color: var(--text-2); border-radius: 6px; cursor: pointer; font-size: 15px; line-height: 1; }
+.dr-nav:hover { color: var(--primary); border-color: var(--primary); }
+.dr-week { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-size: 11px; color: var(--text-3); margin-bottom: 4px; }
+.dr-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.dr-day { height: 30px; display: flex; align-items: center; justify-content: center; font-size: 12.5px; border-radius: 6px; cursor: pointer; color: var(--text); }
+.dr-day:hover { background: var(--bg-soft); }
+.dr-day.out { color: var(--text-3); cursor: default; background: transparent; }
+.dr-day.in-range { background: var(--primary-soft); border-radius: 0; }
+.dr-day.edge { background: var(--primary); color: #fff; border-radius: 6px; }
+.dr-day.today { outline: 1px solid var(--primary); }
+.dr-foot { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--card-border); }
+.dr-range-text { flex: 1; font-size: 12px; color: var(--text-2); }
+
+@media (max-width: 900px) { .stats-row { grid-template-columns: repeat(2, 1fr); } }
+
+/* 操作列固定在表格右侧，横向滚动时按钮始终可见 */
+.table-wrap th:last-child,
+.table-wrap td:last-child {
+  position: sticky;
+  right: 0;
+  background: var(--card);
+  box-shadow: -4px 0 8px rgba(0,0,0,.06);
+  z-index: 1;
+}
+.table-wrap thead th:last-child {
+  background: var(--bg-soft);
+  z-index: 2;
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <img class="brand-logo" src="logo.png?v=2" alt="虾远国际">
+    <div>
+      <div class="brand-name">待支付订单</div>
+      <div class="brand-sub">海鸥系统同步 · 销售填写单价</div>
+    </div>
+  </div>
+  <div class="top-actions">
+    <span id="userInfo" style="font-size:13px;color:var(--text-2)"></span>
+    <button class="btn btn-ghost" onclick="location.href='/'">🏠 返回首页</button>
+    <button class="btn btn-ghost" id="themeToggle" title="切换深浅色">🌙</button>
+    <button class="btn btn-ghost" id="btnLogout">🚪 退出登录</button>
+  </div>
+</header>
+
+<div class="container">
+
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-label">待支付总数</div>
+      <div class="stat-value" id="statTotal">—</div>
+      <div class="stat-unit">同步自海鸥</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">今日新增</div>
+      <div class="stat-value" id="statToday">—</div>
+      <div class="stat-unit">今天打包</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">未填单价</div>
+      <div class="stat-value" id="statUnpriced" style="color:var(--warn)">—</div>
+      <div class="stat-unit">待销售处理</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">已填单价</div>
+      <div class="stat-value" id="statPriced" style="color:var(--success)">—</div>
+      <div class="stat-unit">已认领（仅待支付池）</div>
+    </div>
+  </div>
+
+  <div class="card" id="revenueCard" style="display:none;margin-bottom:14px;padding:14px 18px">
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+      <div style="font-size:14px;font-weight:500">💰 销售额统计 <span id="revenueOwnerLabel" style="font-size:12px;color:var(--text-2);font-weight:400"></span></div>
+      <div style="display:flex;gap:24px;align-items:baseline;flex-wrap:wrap">
+        <div style="text-align:center">
+          <div style="font-size:12px;color:var(--text-2)">人民币销售额</div>
+          <div style="font-size:22px;font-weight:600;color:var(--coral)" id="revenueCny">¥0</div>
+          <div style="font-size:11px;color:var(--text-3);margin-top:2px;min-height:14px" id="revenueCnyHint"></div>
+        </div>
+        <div style="text-align:center">
+          <div style="font-size:12px;color:var(--text-2)">欧元销售额</div>
+          <div style="font-size:22px;font-weight:600;color:var(--coral)" id="revenueEur">€0</div>
+          <div style="font-size:11px;color:var(--text-3);margin-top:2px;min-height:14px" id="revenueEurHint"></div>
+        </div>
+        <div style="text-align:center">
+          <div style="font-size:12px;color:var(--text-2)">订单数</div>
+          <div style="font-size:22px;font-weight:600" id="revenueCount">0</div>
+          <div style="font-size:11px;color:var(--text-3);margin-top:2px;min-height:14px" id="revenueCountHint"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div id="syncTip" style="display:none;background:var(--warn-soft);color:var(--warn);padding:8px 12px;border-radius:var(--radius-sm);font-size:13px;margin-bottom:12px"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px">
+      <div class="card-title" style="margin-bottom:0">📋 待支付订单列表（<span id="resTotal">0</span> 条）<span id="movedHint" style="display:none;margin-left:10px;font-size:12px;font-weight:400;color:var(--text-3)"></span></div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <button class="btn btn-ghost" id="kwToggle" onclick="toggleKwType()" style="font-size:13px;min-width:56px">单号</button>
+        <textarea id="kwInput" class="form-input" placeholder="单号（可多个，换行/逗号/空格分隔）" style="width:240px;height:38px;resize:vertical" onkeydown="if(event.key==='Enter'&&event.ctrlKey)doSearch()"></textarea>
+        <button class="btn btn-primary-solid" onclick="doSearch()" style="font-size:13px">搜索</button>
+        <button class="btn btn-ghost" onclick="clearSearch()" style="font-size:13px">清空</button>
+        <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text-2);cursor:pointer;white-space:nowrap"
+               title="勾选后：现付现结 / 到港付 / 清关后付 / 收货付 等筛选会把「已转出」（海鸥已流转）的订单一并列出，行上带「已转出」徽标；按 ID 号搜索也能查到该客户的全部订单。不勾则只看海鸥还在待支付的单。">
+          <input type="checkbox" id="includeMoved" checked onchange="onIncludeMovedChange()" style="width:auto"> 包含已转出
+        </label>
+        <!-- v14：手工点是明确的用户意图，force=true 绕过「刚同步过就跳过」的前端判断；
+             服务端仍保留 60s 冷却（防脚本刷），必要时会在提示条上说明。 -->
+        <button class="btn btn-ghost" onclick="loadAll(true)" style="font-size:13px"
+                title="只抓海鸥「待支付」的那几十单，秒级完成。已转出的老单不在其中，件数/商品名不会因此更新。">🔄 刷新</button>
+        <!-- v13.0.15：件数 = 海鸥「出库数量」，只有**全量**抓取才修得回来。
+             v13.0.16：商品名 = 海鸥「备注」（remark），同一个道理 —— 同样是已转出老单刷不到。
+             「刷新」只抓待支付那几十单，本地 2000+ 行已转出的老单永远碰不到。 -->
+        <button class="btn btn-ghost" onclick="startFullSync()" style="font-size:13px"
+                title="抓海鸥全部订单（7000+ 单、约 3~4 分钟），逐单刷新「件数」「商品名（海鸥备注）」和「海鸥状态」，已转出的老单也会一起修正。数据长期没更新时点这个。">📥 全量同步</button>
+        <!-- v14.5.4：同步漏单的人工兜底。同步只收海鸥「待支付(status=2)」的单，而这个窗口
+             常常只有几十分钟；状态对齐也不会"发现"本地压根没有的行 —— 于是有些单永远不出现。
+             补单：按 XY 单号去海鸥精确查一单，补进待支付，由销售填单价。单号唯一，不可重复。 -->
+        <button class="btn btn-ghost" onclick="openBackfill()" style="font-size:13px"
+                title="海鸥同步漏单时用：填 XY 订单号，按单号去海鸥精确查这一单并放进「待支付」，由你填单价。同一个单号只能补一次 —— 已在待支付 / 已填过单价 / 海鸥查不到的都会被拒绝。">➕ 补单</button>
+        <!-- v13.0.10：删掉了这里原来的「客户ID」输入框 —— 主搜索框切到「ID号」时
+             输入的就是客户ID，两个框并排放着纯属重复，用户容易以为是两个搜索。
+             「下载账单」按钮保留，改成直接读主搜索框里的客户ID。 -->
+        <button class="btn btn-ghost" onclick="downloadBillByCustomer()" style="font-size:13px"
+                title="按客户导出账单：先在左边的搜索框里填客户ID（如 2773049），再点这里。单张订单的账单请点列表行上的「账单」按钮。">📥 下载账单</button>
+        <!-- v15.3.19：卸货费配置。原来金额（¥640 / €80）写死在填价弹窗的前端里，
+             运营要改只能改代码发版；现在一个币种一行，改完下一次填价即生效。 -->
+        <button class="btn btn-ghost" onclick="openUnloadCfg()" style="font-size:13px"
+                title="配置卸货费：超大件 + 客户无叉车（需尾板车派送）时额外收取的金额，按订单币种取。改了只影响之后新算的单，已填过价的单按当初的金额不变。">🏗 卸货费</button>
+      </div>
+    </div>
+
+    <div class="filter-chips">
+      <span class="chip active" data-filter="all" onclick="setFilter('all')">全部</span>
+      <span class="chip" data-filter="unpriced" onclick="setFilter('unpriced')">未填单价</span>
+      <span class="chip" data-filter="priced" onclick="setFilter('priced')">已填单价</span>
+      <span class="chip" data-filter="cash" onclick="setFilter('cash')">现付现结</span>
+      <span class="chip" data-filter="port" onclick="setFilter('port')">到港付</span>
+      <span class="chip" data-filter="clearance" onclick="setFilter('clearance')">清关后付</span>
+      <span class="chip" data-filter="receipt" onclick="setFilter('receipt')">收货付</span>
+      <span class="chip" data-filter="invoice" onclick="setFilter('invoice')">需开发票</span>
+      <span class="chip" data-filter="has_note" onclick="setFilter('has_note')">有备注</span>
+      <span class="chip" id="curCny" data-filter="cur_cny" onclick="setCurrency('CNY')">人民币</span>
+      <span class="chip" id="curEur" data-filter="cur_eur" onclick="setCurrency('EUR')">欧元</span>
+      <span id="ownerWrap" style="margin-left:8px;display:inline-flex;align-items:center;gap:6px">
+        <label style="font-size:13px;color:var(--text-2)">销售负责人</label>
+        <select id="ownerSelect" class="form-input" style="width:auto;padding:6px 10px;height:34px;font-size:13px" onchange="onOwnerChange()">
+          <option value="">全部</option>
+        </select>
+      </span>
+      <span id="lineWrap" style="margin-left:8px;display:inline-flex;align-items:center;gap:6px">
+        <label style="font-size:13px;color:var(--text-2)">线路</label>
+        <select id="lineSelect" class="form-input" style="width:auto;padding:6px 10px;height:34px;font-size:13px" onchange="onLineChange()">
+          <option value="">全部</option>
+          <option value="铁路">铁路</option>
+          <option value="海运">海运</option>
+          <option value="空运">空运</option>
+          <option value="未填">未填</option>
+        </select>
+      </span>
+      <!-- v15.0.11：代理商筛选。选项来自主系统库存页维护的 agents 表（共用源数据），
+           门户这边只读；没有任何代理商时整个下拉自动隐藏（见 loadAgentOptions）。 -->
+      <span id="agentWrap" style="margin-left:8px;display:none;align-items:center;gap:6px">
+        <label style="font-size:13px;color:var(--text-2)">代理商</label>
+        <select id="agentSelect" class="form-input" style="width:auto;padding:6px 10px;height:34px;font-size:13px" onchange="onAgentChange()">
+          <option value="">全部</option>
+        </select>
+      </span>
+    </div>
+
+    <div id="batchBar" style="display:none;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px 0;padding:10px 12px;background:var(--bg-soft);border:1px solid var(--card-border);border-radius:var(--radius-sm)">
+      <span style="font-size:13px">已选 <b id="batchCount">0</b> 单</span>
+      <label style="font-size:13px;color:var(--text-2)">付款方式</label>
+      <select id="batchPayType" class="form-input" style="width:auto;padding:6px 10px;height:34px;font-size:13px">
+        <option value="cash">现付现结</option>
+        <option value="port">到港付</option>
+        <option value="clearance">清关后付</option>
+        <option value="receipt">收货付</option>
+      </select>
+      <input id="batchReason" class="form-input" placeholder="修改原因（可选，默认「批量修改付款方式」）" style="width:260px;height:34px">
+      <button class="btn btn-primary-solid" id="batchApplyBtn" onclick="applyBatchPayType()" style="font-size:13px">应用</button>
+      <button class="btn btn-ghost" onclick="clearSelection()" style="font-size:13px">取消选择</button>
+      <span style="font-size:12px;color:var(--text-3)">只改付款方式，不动单价与负责人；归属别人的单会被跳过</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:34px"><input type="checkbox" id="checkAll" onclick="toggleCheckAll(this)" style="width:auto" title="全选本页"></th>
+            <th>单号</th>
+            <th>客户ID</th>
+            <!-- v15.0.11：订单归属的代理商。判定规则与末端打单完全一致
+                 （海鸥群昵称里「-简称」→ 该代理商），名称取自同一张 agents 表。 -->
+            <th title="订单归属的代理商：按海鸥群昵称里的「-代理商简称」判定，与末端打单同一条规则、同一张代理商表">代理商</th>
+            <th>收货国家</th>
+            <th>线路</th>
+            <th class="pack-head" id="timeHead" onclick="openDateRange()"><span id="timeHeadText">打包时间</span><span class="pack-label" id="packLabel"></span></th>
+            <th title="海鸥订单的「出库数量」（boxes_count = 实际出库箱数），不是商品件数/包裹数">件数</th>
+            <th>计费重</th>
+            <th>体积</th>
+            <th>总价</th>
+            <th title="来自海鸥订单的「备注」（remark）：海鸥那边改了备注，这里要等「📥 全量同步」才会跟着更新 —— 「🔄 刷新」只抓待支付那几十单，刷不到已转出的老单。">商品名</th>
+            <th>负责人</th>
+            <th>状态</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px">
+      <span class="hint" id="pageInfo"></span>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-ghost" id="btnPrev" onclick="prevPage()">上一页</button>
+        <button class="btn btn-ghost" id="btnNext" onclick="nextPage()">下一页</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- 日期范围选择器弹层（双月历） -->
+<div class="daterange-pop" id="dateRangePop" style="display:none">
+  <div class="dr-body">
+    <div class="dr-cal">
+      <div class="dr-cal-head">
+        <button class="dr-nav" id="drPrev" title="上一月">‹</button>
+        <span class="dr-month" id="drMonth1"></span>
+        <span style="width:26px"></span>
+      </div>
+      <div class="dr-week"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
+      <div class="dr-days" id="drDays1"></div>
+    </div>
+    <div class="dr-cal">
+      <div class="dr-cal-head">
+        <span style="width:26px"></span>
+        <span class="dr-month" id="drMonth2"></span>
+        <button class="dr-nav" id="drNext" title="下一月">›</button>
+      </div>
+      <div class="dr-week"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
+      <div class="dr-days" id="drDays2"></div>
+    </div>
+  </div>
+  <div class="dr-foot">
+    <button class="btn btn-ghost" id="drClear">清空</button>
+    <span class="dr-range-text" id="drRangeText">请选择开始日期</span>
+    <button class="btn btn-primary-solid" id="drConfirm">确定</button>
+  </div>
+</div>
+
+<div id="modalRoot"></div>
+
+<script>
+/* ============ 主题 ============ */
+const savedTheme = localStorage.getItem('theme') || 'dark';
+document.documentElement.setAttribute('data-theme', savedTheme);
+const themeToggle = document.getElementById('themeToggle');
+themeToggle.textContent = savedTheme === 'dark' ? '🌙' : '☀️';
+themeToggle.addEventListener('click', () => {
+  const cur = document.documentElement.getAttribute('data-theme');
+  const next = cur === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  localStorage.setItem('theme', next);
+  themeToggle.textContent = next === 'dark' ? '🌙' : '☀️';
+});
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+// 把任意值安全地变成「JS 字符串字面量」再放进 HTML 属性里的内联事件处理器。
+// 为什么必须两层：esc() 只做 HTML 实体转义，而 HTML 解析器会先把属性值里的
+// &#39; 解码回 ' 再交给 JS 引擎 —— 只做 esc 时，
+//     onclick="openPricing('${{esc(单号)}')"
+// 里单号只要含单引号就能闭合 JS 字符串并注入代码。
+// JSON.stringify 负责 JS 层（引号/反斜杠/换行），esc 负责 HTML 层，两层都做才安全。
+function jsLit(v) { return esc(JSON.stringify(v == null ? '' : String(v))); }
+
+let currentUser = null;
+let currentFilter = 'all';
+let currentPage = 1;
+let totalCount = 0;
+let packedFrom = '';
+let packedTo = '';
+let kwType = 'order';   // 'order' 单号 | 'id' ID号
+// v13.0.7：范围开关。勾选 = 列表（含 4 个付款方式 chip）把「已转出」的单也列出来，
+// 按 ID 号搜索也能查到该客户的**所有**订单；不勾 = 只看海鸥还在待支付的单。
+// 范围只由这个开关决定，**搜索不再偷偷改变范围** —— 否则同一个 chip 会出现两个数字。
+let includeMoved = true;
+let currentOwner = '';  // 选中的销售负责人 id（'' = 全部）
+let currentCurrency = '';  // 选中的币种（'' = 全部；CNY/EUR）
+let currentLine = '';  // 选中的线路大类（'' = 全部；铁路/海运/空运/未填）
+// v15.0.11：选中的代理商（'' = 全部；'0' = 虾远国际，即没命中代理商的单；其它 = agents.id）
+let currentAgent = '';
+let defaultAgentName = '虾远';   // 默认行（agent_id=0）的简称，由 /api/haiou/agents 给出
+// v15.0.15：代理商下拉的选项整页复用（筛选用它，点「代理商」列改归属的弹窗也用它）。
+// 只有几行，加载一次就够；名单只从 /api/haiou/agents 来 —— 门户不许自己写一份。
+let agentOptions = [];
+const pageSize = 50;
+let currentIsAir = false;  // 当前弹窗订单是否空运（用于首重+续重模式切换）
+
+/* ============ 初始化 ============ */
+fetch('/api/me', { credentials: 'same-origin' }).then(r => r.json()).then(u => {
+  if (u.error) { location.href = '/login'; return; }
+  currentUser = u;
+  const roleLabel = u.role === 'admin' ? '管理员' : '销售';
+  document.getElementById('userInfo').textContent = `👤 ${u.username || u.nickname}（${roleLabel}）`;
+  loadSalesOptions();
+  loadAgentOptions();
+  loadAll();
+  // 打开就查一次「上次全量同步」：件数/海鸥状态是不是最新的，页面得主动告诉人，
+  // 而不是等他自己发现列表里的件数是旧的（线上就是这么反馈回来的）。
+  checkFullSyncStatus();
+});
+
+function loadSalesOptions() {
+  // 只有管理员能看到「销售负责人」下拉框；普通销售隐藏（已填单价里自动只看自己的订单）
+  if (currentUser && currentUser.role !== 'admin') {
+    const wrap = document.getElementById('ownerWrap');
+    if (wrap) wrap.style.display = 'none';
+    return;
+  }
+  fetch('/api/sales/options', { credentials: 'same-origin' }).then(r => r.json()).then(d => {
+    const sel = document.getElementById('ownerSelect');
+    if (!sel) return;
+    // 保留「全部」选项
+    sel.innerHTML = '<option value="">全部</option>';
+    (d.sales || []).forEach(s => {
+      const opt = document.createElement('option');
+      opt.value = s.id;
+      // 已离职的销售也列出来（管理员要能筛出 TA 名下的单来移交），名字后标「（已离职）」
+      opt.textContent = (s.username || s.nickname) + (s.status === 'resigned' ? '（已离职）' : '');
+      sel.appendChild(opt);
+    });
+  }).catch(() => {});
+}
+
+function onOwnerChange() {
+  currentOwner = document.getElementById('ownerSelect').value || '';
+  currentPage = 1;
+  // 选中销售后，若当前 chip 是「未填单价/全部」，自动切到「已填单价」保持一致
+  if (currentOwner && (currentFilter === 'unpriced' || currentFilter === 'all')) {
+    currentFilter = 'priced';
+    document.querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c.dataset.filter === 'priced'));
+    const timeHeadText = document.getElementById('timeHeadText');
+    if (timeHeadText) timeHeadText.textContent = '填写时间';
+  }
+  loadList();
+}
+
+document.getElementById('btnLogout').addEventListener('click', () => {
+  fetch('/api/logout', { method: 'POST', credentials: 'same-origin' }).finally(() => location.href = '/login');
+});
+
+/* ============ 统计 ============ */
+function loadStats() {
+  // 卡片与列表**同一口径**：带上列表当前的线路 / 日期筛选，
+  // 否则一筛选就会出现「卡片写着 136，列表只剩 12 条」这种对不上的情况。
+  const qs = new URLSearchParams();
+  if (currentLine) qs.set('line', currentLine);
+  // 代理商也是池级筛选，卡片必须跟着一起变（和线路同一个理由）
+  if (currentAgent !== '') qs.set('agent_id', currentAgent);
+  if (packedFrom) qs.set('packed_from', packedFrom);
+  if (packedTo) qs.set('packed_to', packedTo);
+  // v13.0.7：卡片必须跟列表**同一个范围**，否则开了「包含已转出」之后卡片还是池子的数字
+  qs.set('include_moved', includeMoved ? '1' : '0');
+  fetch('/api/haiou/stats?' + qs.toString(), { credentials: 'same-origin' }).then(r => r.json()).then(d => {
+    if (d.error) return;
+    document.getElementById('statTotal').textContent = d.total ?? 0;
+    document.getElementById('statToday').textContent = d.today_new ?? 0;
+    document.getElementById('statUnpriced').textContent = d.unpriced ?? 0;
+    document.getElementById('statPriced').textContent = d.priced ?? 0;
+  }).catch(() => {});
+}
+
+/* ============ 列表 ============ */
+// 填价类筛选：这些 chip 走 sales_pricing 数据源，时间列显示「填写时间」、并展示销售额卡片。
+// 新增付款方式/发票 chip 时只改这一处，避免像以前那样漏改导致排序与表头错位。
+const PRICED_FILTERS = ['priced', 'cash', 'port', 'clearance', 'receipt', 'invoice'];
+function isPricedFilter(f) { return PRICED_FILTERS.includes(f); }
+
+function setFilter(f) {
+  // 选中销售时，未填单价/全部 与「看某销售名下」语义冲突，自动切到已填单价
+  if (currentOwner && (f === 'unpriced' || f === 'all')) {
+    f = 'priced';
+  }
+  currentFilter = f;
+  currentPage = 1;
+  document.querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c.dataset.filter === f));
+  const timeHeadText = document.getElementById('timeHeadText');
+  if (timeHeadText) timeHeadText.textContent = isPricedFilter(f) ? '填写时间' : '打包时间';
+  loadList();
+}
+
+function setCurrency(cur) {
+  // 再次点击已选中的币种 → 取消筛选（回到全部）
+  currentCurrency = (currentCurrency === cur) ? '' : cur;
+  currentPage = 1;
+  document.getElementById('curCny').classList.toggle('active', currentCurrency === 'CNY');
+  document.getElementById('curEur').classList.toggle('active', currentCurrency === 'EUR');
+  // 币种筛选只在「已填单价」等填价类筛选中才有意义，选币种时若不在则切过去
+  if (currentCurrency && !isPricedFilter(currentFilter)) {
+    currentFilter = 'priced';
+    document.querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c.dataset.filter === 'priced'));
+    // 这里原先引用的是别的函数里的局部变量 timeHeadText，会抛 ReferenceError 导致后续
+    // 列表不刷新；改为就地取 DOM。
+    const th = document.getElementById('timeHeadText');
+    if (th) th.textContent = '填写时间';
+  }
+  loadList();
+}
+
+function onLineChange() {
+  currentLine = document.getElementById('lineSelect').value || '';
+  currentPage = 1;
+  loadList();
+}
+
+// v15.0.11：代理商下拉。**选项只从 agents 表来**（/api/haiou/agents 只读那张表）——
+// 门户不许自己写一份名单，否则库存页改了简称两边就不一致了。
+// 只有默认行（虾远国际）一家时整个下拉隐藏：那种部署下筛选没有意义，少一个空控件。
+function loadAgentOptions() {
+  fetch('/api/haiou/agents', { credentials: 'same-origin' }).then(r => r.json()).then(d => {
+    const items = d.items || [];
+    const sel = document.getElementById('agentSelect');
+    const wrap = document.getElementById('agentWrap');
+    const def = items.find(a => a.is_default);
+    if (def) defaultAgentName = def.short_name || def.full_name || '虾远';
+    // **先存再判隐藏**：只有虾远一家时筛选控件会整个隐藏，但「改归属」的弹窗
+    // 仍然要能说出「还没有代理商，先去主系统加一家」，所以名单不能跟着一起丢。
+    agentOptions = items;
+    if (!sel || !wrap) return;
+    if (items.filter(a => !a.is_default).length === 0) { wrap.style.display = 'none'; return; }
+    sel.innerHTML = '<option value="">全部</option>';
+    items.forEach(a => {
+      const opt = document.createElement('option');
+      opt.value = String(a.filter_value);
+      opt.textContent = a.short_name || a.full_name;
+      opt.title = a.full_name + '（单号前缀 ' + a.order_prefix + '）';
+      sel.appendChild(opt);
+    });
+    wrap.style.display = 'inline-flex';
+  }).catch(() => {});
+}
+
+function onAgentChange() {
+  currentAgent = document.getElementById('agentSelect').value || '';
+  currentPage = 1;
+  loadList();
+}
+
+function doSearch() {
+  currentPage = 1;  loadList();
+}
+
+function toggleKwType() {
+  kwType = kwType === 'order' ? 'id' : 'order';
+  const btn = document.getElementById('kwToggle');
+  const input = document.getElementById('kwInput');
+  if (kwType === 'order') {
+    btn.textContent = '单号';
+    input.placeholder = '单号（可多个，换行/逗号/空格）';
+  } else {
+    btn.textContent = 'ID号';
+    input.placeholder = 'ID号（可多个，换行/逗号/空格）';
+  }
+}
+
+function clearSearch() {
+  document.getElementById('kwInput').value = '';
+  currentPage = 1;
+  loadList();
+}
+
+let _syncing = false;  // 海鸥同步进行中标志（防并发）
+
+function loadAll(force) {
+  // 先用本地已存数据秒开列表，海鸥同步放后台，完成后自动刷新（避免干等 18 秒）
+  loadList();
+  syncHaiouInBackground(force === true);
+}
+
+function refreshLocal() {
+  // 轻量刷新：只刷新本地列表+统计，不触发海鸥同步（用于填单价/撤销后快速刷新）
+  loadList();
+}
+
+// v14 修 B15：页面**自动**触发同步前先看「上次实时同步过去多久了」，
+// 冷却窗口内直接跳过 —— 服务端也有同样的冷却兜底（防脚本/多标签页绕过），
+// 这里做是为了少发一次没意义的请求、也不给用户「点了没反应」的错觉。
+// 手工点「🔄 刷新」走 force=true，永远真打一次。
+function syncHaiouInBackground(force) {
+  if (_syncing) return;  // 已有同步在跑，跳过
+  _syncing = true;
+  if (!force) {
+    fetch('/api/haiou/sync/status', { credentials: 'same-origin' })
+      .then(r => r.json())
+      .then(d => {
+        const rt = (d && d.realtime) || {};
+        const cd = rt.cooldown || 60;
+        if (rt.seconds_since != null && rt.seconds_since < cd) {
+          _syncing = false;      // 刚刚同步过，跳过这一轮
+          return;
+        }
+        doHaiouSync();
+      })
+      .catch(() => { _syncing = false; doHaiouSync(); });
+    return;
+  }
+  doHaiouSync();
+}
+
+function doHaiouSync() {
+  // ⚠️ 这里**不清空** syncTip：原来一进函数就把提示条隐藏掉，会把「全量同步失败/
+  // 数据可能不是最新」的警告顺手抹掉，人就更看不出件数为什么是旧的了。
+  let hadError = false;
+  fetch('/api/haiou/sync', { method: 'POST', credentials: 'same-origin' })
+    .then(r => r.json())
+    .then(d => {
+      if (d.error) {
+        hadError = true;
+        setSyncTip('⚠️ ' + d.error);
+      }
+    })
+    .catch(() => {})
+    .finally(() => {
+      _syncing = false;
+      // 同步完成后刷新列表和统计（可能有新增/转走的订单）
+      loadList();
+      // 本轮没报错就把提示条交还给「全量同步状态」——它是唯一的行动指引
+      if (!hadError) checkFullSyncStatus();
+    });
+}
+
+/* ============ 全量同步（件数/海鸥状态的唯一修正途径） ============
+   「🔄 刷新」走 /api/haiou/sync → sync_realtime()，只抓海鸥**待支付**那几十单。
+   件数 = 海鸥「出库数量」，而门户列表默认包含已转出（本地 2000+ 行绝大多数是
+   已转出的老单），它们的出库数量永远不会出现在待支付列表里 —— 光点刷新，
+   这些行的件数一辈子不会更新。只有 /api/haiou/sync?full=1 → sync() 全量抓取
+   （8 页、7000+ 单）才会逐单刷新。全量实测约 200 秒，所以后台跑 + 轮询进度。 */
+
+function setSyncTip(text) {
+  const tip = document.getElementById('syncTip');
+  if (!tip) return;
+  if (!text) { tip.textContent = ''; tip.style.display = 'none'; return; }
+  tip.textContent = text;
+  tip.style.display = 'block';
+}
+
+function fmtSyncTime(at) {
+  // 'YYYY-MM-DD HH:MM:SS' → 'MM-DD HH:MM'（本地时间，浏览器直接解析）
+  return at ? String(at).slice(5, 16) : '从未';
+}
+
+function checkFullSyncStatus() {
+  fetch('/api/haiou/sync/status', { credentials: 'same-origin' })
+    .then(r => r.json())
+    .then(d => {
+      if (!d || d.error || !d.ok) return;
+      if (d.running) {
+        setSyncTip('⏳ 全量同步进行中…（抓海鸥全量订单，约 3~4 分钟，完成后自动刷新）');
+        startFullSyncPoll();
+        return;
+      }
+      const last = d.last || {};
+      const atMs = last.at ? Date.parse(String(last.at).replace(' ', 'T')) : 0;
+      // 陈旧判定：从没成功过 / 上次失败 / 距上次成功超过 2 小时
+      const stale = !last.ok || !atMs || (Date.now() - atMs > 2 * 3600 * 1000);
+      if (!stale) { setSyncTip(''); return; }
+      const why = !last.at
+        ? '从未成功过'
+        : (last.ok ? ('上次成功 ' + fmtSyncTime(last.at)) : ('上次失败：' + (last.error || '未知')));
+      setSyncTip('⚠️ 全量同步' + why + ' · 「件数」「商品名（海鸥备注）」「海鸥状态」可能不是最新'
+        + '（已转出的老单尤其明显，点「刷新」不会更新它们）→ 请点右边的「📥 全量同步」修正。');
+    })
+    .catch(() => {});
+}
+
+let _fullSyncTimer = null;
+
+function startFullSync() {
+  if (_syncing) { setSyncTip('⚠️ 正在刷新，请稍后再点「全量同步」'); return; }
+  if (_fullSyncTimer) { setSyncTip('⏳ 全量同步进行中…'); return; }
+  setSyncTip('⏳ 已开始全量同步（抓海鸥全量订单，约 3~4 分钟，期间可以继续用页面）…');
+  fetch('/api/haiou/sync?full=1', { method: 'POST', credentials: 'same-origin' })
+    .then(r => r.json())
+    .then(d => {
+      if (d.error) { setSyncTip('⚠️ ' + d.error); return; }
+      startFullSyncPoll();
+    })
+    .catch(e => setSyncTip('⚠️ 全量同步请求失败：' + e));
+}
+
+function startFullSyncPoll() {
+  if (_fullSyncTimer) return;   // 已在轮询
+  _fullSyncTimer = setInterval(() => {
+    fetch('/api/haiou/sync/status', { credentials: 'same-origin' })
+      .then(r => r.json())
+      .then(d => {
+        if (!d || d.error) return;
+        if (d.running) return;   // 还在跑，继续等
+        clearInterval(_fullSyncTimer);
+        _fullSyncTimer = null;
+        const last = d.last || {};
+        if (last.ok) {
+          setSyncTip('✅ 全量同步完成（' + fmtSyncTime(last.at) + '）：共抓 ' + (last.orders || 0)
+            + ' 单，修正「件数/商品名/海鸥状态」' + (last.labels || 0) + ' 行'
+            + (last.complete ? '' : '（⚠️ 本轮抓取不完整，可再点一次）'));
+          // 件数/状态变了，列表和统计一起重拉
+          loadList();
+          setTimeout(() => { if (_fullSyncTimer === null) setSyncTip(''); }, 15000);
+        } else {
+          // 失败提示留着不自动消失 —— 它是要人去点重试的
+          setSyncTip('⚠️ 全量同步失败：' + (last.error || '未知错误') + '（可再点「📥 全量同步」重试）');
+        }
+      })
+      .catch(() => {});
+  }, 3000);
+}
+
+function loadList() {
+  const tbody = document.getElementById('tbody');
+  tbody.innerHTML = '<tr><td colspan="15" class="empty">加载中...</td></tr>';
+  // 统计卡片与列表在同一次加载里一起刷新 —— 分两处调用迟早会漂移
+  loadStats();
+  loadRevenue();
+  const qs = new URLSearchParams();
+  qs.set('filter', currentFilter);
+  qs.set('page', currentPage);
+  qs.set('size', pageSize);
+  if (currentOwner) qs.set('owner_id', currentOwner);
+  if (currentCurrency) qs.set('currency', currentCurrency);
+  if (currentLine) qs.set('line', currentLine);
+  if (currentAgent !== '') qs.set('agent_id', currentAgent);
+  const kw = document.getElementById('kwInput').value.trim();
+  if (kw) {
+    if (kwType === 'order') qs.set('order_nos', kw);
+    else qs.set('user_ids', kw);
+  }
+  if (packedFrom) qs.set('packed_from', packedFrom);
+  if (packedTo) qs.set('packed_to', packedTo);
+  qs.set('include_moved', includeMoved ? '1' : '0');
+  fetch(`/api/haiou/pending?${qs.toString()}`, { credentials: 'same-origin' })
+    .then(r => r.json())
+    .then(d => {
+      if (d.error) { tbody.innerHTML = `<tr><td colspan="15" class="empty">${esc(d.error)}</td></tr>`; return; }
+      totalCount = d.total || 0;
+      document.getElementById('resTotal').textContent = totalCount;
+      // v13.0.6：按客户ID筛选时，把「还有多少单已转出、没显示」直接说清楚。
+      // 不做这一步的话，用户会拿「这个客户有 40 单收货付」跟列表里的几单对不上（实测就是这条困惑）。
+      // 现在搜索**不再改变 chip 口径**，所以这里必须显式告知，而不是靠悄悄放宽来"找得到"。
+      const movedHint = document.getElementById('movedHint');
+      if (movedHint) {
+        if (d.excluded_moved && !includeMoved) {
+          movedHint.textContent = '另有 ' + d.excluded_moved + ' 单已转出，未计入（可按订单号查询）';
+          movedHint.style.display = 'inline';
+        } else {
+          movedHint.textContent = '';
+          movedHint.style.display = 'none';
+        }
+      }
+      renderList(d.items || []);
+      const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+      document.getElementById('pageInfo').textContent = `第 ${currentPage} / ${totalPages} 页`;
+      document.getElementById('btnPrev').disabled = currentPage <= 1;
+      document.getElementById('btnNext').disabled = currentPage >= totalPages;
+    })
+    .catch(e => { tbody.innerHTML = '<tr><td colspan="15" class="empty">加载失败，请重试</td></tr>'; });
+}
+
+function loadRevenue() {
+  // 只在「已填单价」/「付款方式」/「需开发票」筛选下显示销售额统计
+  const card = document.getElementById('revenueCard');
+  if (!isPricedFilter(currentFilter)) {
+    if (card) card.style.display = 'none';
+    return;
+  }
+  if (card) card.style.display = 'block';
+  const qs = new URLSearchParams();
+  if (currentOwner) qs.set('owner_id', currentOwner);
+  if (currentCurrency) qs.set('currency', currentCurrency);
+  if (currentLine) qs.set('line', currentLine);
+  if (packedFrom) qs.set('packed_from', packedFrom);
+  if (packedTo) qs.set('packed_to', packedTo);
+  // 付款方式 / 需开发票 chip 也要透传，否则卡片显示的是该销售全部付款方式的合计
+  if (['cash', 'port', 'clearance', 'receipt'].includes(currentFilter)) qs.set('payment_type', currentFilter);
+  if (currentFilter === 'invoice') qs.set('need_invoice', '1');
+  // 销售负责人标签
+  const ownerLabel = document.getElementById('revenueOwnerLabel');
+  if (ownerLabel) {
+    const sel = document.getElementById('ownerSelect');
+    const name = currentOwner && sel ? sel.options[sel.selectedIndex].text : '';
+    ownerLabel.textContent = currentOwner ? `（${name}）` : '';
+  }
+  fetch(`/api/sales/revenue?${qs.toString()}`, { credentials: 'same-origin' })
+    .then(r => r.json())
+    .then(d => {
+      if (d.error) return;
+      const fmt = v => (v ?? 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const setTxt = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
+      document.getElementById('revenueCny').textContent = '¥' + fmt(d.cny);
+      document.getElementById('revenueEur').textContent = '€' + fmt(d.eur);
+      // v13.0.11：订单数只算**零散订单**（XY 单号维度）；整柜按柜计价、不是一个订单，
+      // 单独写一行。以前两者混成 "count"，和待支付列表的「已填单价」chip 一比就以为算错了。
+      document.getElementById('revenueCount').textContent = d.order_count ?? d.count ?? 0;
+      setTxt('revenueCnyHint', d.container_cny ? '含整柜 ¥' + fmt(d.container_cny) : '');
+      setTxt('revenueEurHint', d.container_eur ? '含整柜 €' + fmt(d.container_eur) : '');
+      // v13.0.12：把「订单数」和列表的差额**直接摆出来**，用户不用自己加：
+      //   列表条数 = 卡片订单数 + 台账数（列表的付款方式 chip 是含台账的）
+      // 以前只说「不含台账 N 单」，但两边还差一个孤儿价行（订单已删、价行还在），
+      // 于是怎么算都对不上 —— 现在卡片后端同口径了，这个式子严格成立。
+      const parts = [];
+      if (d.container_count) parts.push('另有整柜 ' + d.container_count + ' 柜');
+      if (d.backfill_count) parts.push('台账 ' + d.backfill_count + ' 单未计入');
+      if (d.list_count != null) parts.push('列表口径 ' + d.list_count);
+      setTxt('revenueCountHint', parts.join(' · '));
+    })
+    .catch(() => {});
+}
+
+/* ============ 批量更改付款方式 ============ */
+// 只改付款方式：不动单价/计费重/负责人；勾选状态在翻页与刷新后保留。
+const PAY_TYPE_LABEL = { cash: '现付现结', port: '到港付', clearance: '清关后付', receipt: '收货付' };
+const selectedNos = new Set();
+
+function onRowCheck(el) {
+  const no = el.getAttribute('data-no');
+  if (!no) return;
+  if (el.checked) selectedNos.add(no); else selectedNos.delete(no);
+  updateBatchBar();
+}
+
+function toggleCheckAll(el) {
+  document.querySelectorAll('.rowChk').forEach(c => {
+    c.checked = el.checked;
+    const no = c.getAttribute('data-no');
+    if (!no) return;
+    if (el.checked) selectedNos.add(no); else selectedNos.delete(no);
+  });
+  updateBatchBar();
+}
+
+function clearSelection() {
+  selectedNos.clear();
+  document.querySelectorAll('.rowChk').forEach(c => { c.checked = false; });
+  const a = document.getElementById('checkAll');
+  if (a) a.checked = false;
+  updateBatchBar();
+}
+
+function updateBatchBar() {
+  const n = selectedNos.size;
+  const bar = document.getElementById('batchBar');
+  const cnt = document.getElementById('batchCount');
+  if (cnt) cnt.textContent = n;
+  if (bar) bar.style.display = n ? 'flex' : 'none';
+  const all = document.getElementById('checkAll');
+  if (all) {
+    const boxes = document.querySelectorAll('.rowChk');
+    all.checked = boxes.length > 0 && Array.from(boxes).every(c => c.checked);
+  }
+}
+
+async function applyBatchPayType() {
+  const nos = Array.from(selectedNos);
+  if (!nos.length) { alert('请先勾选要修改的订单'); return; }
+  const sel = document.getElementById('batchPayType');
+  const pt = sel ? sel.value : '';
+  if (!pt) { alert('请选择付款方式'); return; }
+  const label = PAY_TYPE_LABEL[pt] || pt;
+  if (!confirm('确认把勾选的 ' + nos.length + ' 单付款方式改为「' + label + '」？\n（只改付款方式，不会动单价和负责人）')) return;
+  const reasonEl = document.getElementById('batchReason');
+  const reason = (reasonEl ? reasonEl.value : '').trim();
+  const btn = document.getElementById('batchApplyBtn');
+  if (btn) { btn.disabled = true; btn.textContent = '处理中…'; }
+  try {
+    const r = await fetch('/api/pricing/batch-payment-type', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ order_nos: nos, payment_type: pt, reason: reason })
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || d.error) { alert(d.error || ('修改失败（HTTP ' + r.status + '）')); return; }
+    let msg = '已把 ' + ((d.updated || 0) + (d.created || 0)) + ' 单改为「' + label + '」';
+    if (d.skipped_owned && d.skipped_owned.length) msg += '\n跳过 ' + d.skipped_owned.length + ' 单（由其他销售负责）';
+    if (d.invalid && d.invalid.length) msg += '\n忽略 ' + d.invalid.length + ' 个非法单号';
+    alert(msg);
+    clearSelection();
+    loadList();
+  } catch (e) {
+    alert('修改失败，请稍后重试');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '应用'; }
+  }
+}
+function renderList(items) {
+  const tbody = document.getElementById('tbody');
+  if (!items.length) {
+    tbody.innerHTML = '<tr><td colspan="15" class="empty">暂无待支付订单</td></tr>';
+    return;
+  }
+  tbody.innerHTML = items.map(it => {
+    const packed = it.packed_at ? it.packed_at.slice(0, 16) : '—';
+    // 填价类筛选下显示「填写时间」（首次填价时间），否则显示打包时间。
+    // 后端对这些筛选统一按 p.created_at 倒序，表头/单元格必须同步，否则看起来完全乱序。
+    const timeCell = isPricedFilter(currentFilter)
+      ? (it.fill_time ? it.fill_time.slice(0, 16) : '—')
+      : packed;
+    const cw = it.payment_weight != null ? it.payment_weight + ' kg' : '—';
+    const vol = it.volume != null ? (Math.ceil(it.volume * 100) / 100) + ' m³' : '—';
+    const customerId = it.user_id || '—';
+    // 代理商：没命中（agent_id=0）显示默认行的简称（虾远），淡色以示"默认归属"；
+    // 命中的用徽标，鼠标悬停给全称 —— 名称一律来自后端（agents 表），前端不拼。
+    // v15.0.15：这一格点得开 —— 弹窗改归属（写 order_agent_overrides，
+    // 末端打单页改的是同一行，账单的「所属代理商」栏也跟着变）。
+    const agentCell = `<span class="agent-cell${it.agent_id ? ' badge badge-priced' : ''}"
+        title="${esc((it.agent_full_name || it.agent_name || defaultAgentName)
+                     + (it.agent_overridden ? ' · 人工指定' : '') + '（点击修改归属）')}"
+        onclick="openAgentModal(${jsLit(it.order_no)}, ${it.agent_id || 0}, ${it.agent_overridden ? 1 : 0})"
+        >${esc(it.agent_name || defaultAgentName)}${it.agent_overridden ? ' ✎' : ''}</span>`;
+    const country = it.country || '—';
+    const line = it.express_line || '—';
+    const remark = it.remark || '—';
+    const totalAmount = it.total_amount != null ? (it.currency === 'EUR' ? '€' : '¥') + it.total_amount : '—';
+    // v13.0.8：金额列下方补一行「已收 / 应收」，让销售一眼看出这一单还差多少钱。
+    // 数值全部来自后端（paid_total / due_amount），前端只做展示。
+    const _cur = it.currency === 'EUR' ? '€' : '¥';
+    const paidHint = (it.total_amount == null)
+      ? ''
+      : `<div style="font-size:11px;font-weight:400;color:var(--text-3);line-height:1.3">已收 ` + _cur + (it.paid_total || 0)
+        + ((it.due_amount > 0) ? (` · 应收 ` + _cur + it.due_amount) : ` · 已结清`) + `</div>`;
+    const remoteTag = it.is_remote
+      ? ` <span class="badge-remote" title="偏远：${esc(it.remote_carriers)}">偏远·${esc(it.remote_carriers)}</span>`
+      : '';
+    const noteTag = it.note
+      ? ` <span class="note-mark" title="备注：${esc(it.note)}">💬</span>`
+      : '';
+    // 付款方式：白名单外的值（含历史 NULL/空串）一律按「现付现结」显示 ——
+    // 下面的「确认收款」按钮判定必须跟这里**同一个口径**，否则会出现
+    // 「标签写着现付现结、却还挂着确认收款按钮」这种自相矛盾的行。
+    const payTypeRaw = ['cash', 'port', 'clearance', 'receipt'].includes(it.payment_type) ? it.payment_type : 'cash';
+    const payTypeLabel = { cash: '现付现结', port: '到港付', clearance: '清关后付', receipt: '收货付' }[payTypeRaw];
+    const payTag = ` <span class="badge-paytype">${esc(payTypeLabel)}</span>`;
+    const invoiceTag = it.need_invoice
+      ? ' <span class="badge-invoice">需国外发票</span>'
+      : '';
+    const oversizeTag = it.is_oversize
+      ? ' <span class="badge-oversize">超大件</span>'
+      : '';
+    const unloadTag = (it.is_oversize && it.unload_ability === 'none')
+      ? ' <span class="badge-unload">需尾板车</span>'
+      : '';
+    // v14.5.16：负责人已离职（或账号已删除）→ 虚线红标，提示任何销售都可以接手
+    const owner = it.owner_resigned
+      ? `<span class="badge badge-resigned" title="原负责人已离职，任何销售可接手：填单价 / 改价 / 上传截图后由您负责">${esc(it.owner_name || '原负责人')}（已离职）</span>`
+      : (it.owner_name ? `<span class="badge badge-priced">${esc(it.owner_name)}</span>` : '<span style="color:var(--text-3)">—</span>');
+    // 状态：审核状态 + （海鸥已转出时）「已转出」徽标。
+    // ⚠️ 老实现只在「未填价」时显示已转出 —— 于是 moved + 已填价的单在列表里
+    //    看着跟正常待支付单一样，而它其实不在「全部」里（v13.0.4 修的就是这个）。
+    const auditBadge = it.audit_status === 'approved' ? '<span class="badge badge-approved">已审核</span>'
+      : it.audit_status === 'rejected' ? `<span class="badge badge-rejected" title="驳回原因：${esc(it.reject_reason || '')}">已驳回</span>`
+      : '<span class="badge badge-auditing">待审核</span>';
+    const movedBadge = (it.status === 'moved') ? ' <span class="badge badge-moved" title="海鸥已转出，不在待支付池">已转出</span>' : '';
+    const status = it.has_pricing ? (auditBadge + movedBadge)
+      : (it.status === 'moved' ? '<span class="badge badge-moved">已转出</span>'
+                                  : '<span class="badge badge-pending">待支付</span>');
+    // v13.0.8：付款总额 < 订单总价（还有应收）时，行上出现「确认收款」。
+    // ⚠️ 判定一律用后端算好的 it.due_amount，前端**绝不重算** —— 前端重算就等于
+    //    又开了一份金额口径，迟早和列表/账单对不上（这个项目栽过好几次）。
+    // v14.5.2：**现付现结不显示「确认收款」** —— 现付现结是提货当场付清，
+    //    金额由销售在「改单价」弹窗里填「本次支付金额」+ 上传凭证来记录（记为「收款」），
+    //    不再需要走收款弹窗（收款弹窗的后端接口保持不变，手工/脚本仍可用）。
+    const receiptBtn = (it.due_amount > 0 && payTypeRaw !== 'cash')
+      ? ` <button class="btn btn-primary-solid" style="padding:5px 8px;font-size:12px" onclick="openReceipt(${jsLit(it.order_no)})">确认收款</button>`
+      : '';
+    const action = (it.has_pricing
+      ? `<button class="btn btn-ghost" style="padding:5px 12px;font-size:12px" onclick="openPricing(${jsLit(it.order_no)}, ${it.payment_weight ?? 0}, ${it.volume ?? 0})">改单价</button>
+         <button class="btn btn-ghost" style="padding:5px 8px;font-size:12px" onclick="downloadBillByOrder(${jsLit(it.order_no)})">账单</button>`
+      : `<button class="btn btn-primary-solid" style="padding:5px 12px;font-size:12px" onclick="openPricing(${jsLit(it.order_no)}, ${it.payment_weight ?? 0}, ${it.volume ?? 0})">填单价</button>`) + receiptBtn;
+    const _chk = selectedNos.has(it.order_no) ? ' checked' : '';
+    return `<tr>
+      <td><input type="checkbox" class="rowChk" style="width:auto" data-no="${esc(it.order_no)}"${_chk} onchange="onRowCheck(this)"></td>
+      <td class="mono-no">${esc(it.order_no)}${remoteTag}${noteTag}${payTag}${invoiceTag}${oversizeTag}${unloadTag}</td>
+      <td class="mono-no">${esc(customerId)}</td>
+      <td>${agentCell}</td>
+      <td>${esc(country)}</td>
+      <td>${esc(line)}</td>
+      <td>${esc(timeCell)}</td>
+      <td>${esc(it.number ?? '')}</td>
+      <td>${esc(cw)}</td>
+      <td>${esc(vol)}</td>
+      <td style="color:var(--coral);font-weight:500">${esc(totalAmount)}${paidHint}</td>
+      <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis" title="${esc(remark)}">${esc(remark)}</td>
+      <td>${owner}</td>
+      <td>${status}</td>
+      <td>${action}</td>
+    </tr>`;
+  }).join('');
+}
+
+function onIncludeMovedChange() {
+  const el = document.getElementById('includeMoved');
+  includeMoved = !!(el && el.checked);
+  currentPage = 1;
+  loadList();          // loadList 内部会一并刷新统计卡片，两者不会漂移
+}
+
+function prevPage() { if (currentPage > 1) { currentPage--; loadList(); } }
+function nextPage() { const tp = Math.max(1, Math.ceil(totalCount / pageSize)); if (currentPage < tp) { currentPage++; loadList(); } }
+
+/* ============ 卸货费配置（v15.3.19）============ */
+// 金额原来写死在填价弹窗里（CNY 640 / EUR 80），运营改不了。现在：
+//   · 这一页工具条的「🏗 卸货费」改配置（**一个币种一行** = 需求里的「关联币种」）；
+//   · 填价弹窗读 unloadCfg 算金额与提示文案；
+//   · 每一单实际收的卸货费随单落库（unload_fee），还原「手动附加费」时按它倒减。
+// 兜底值 = 改之前写死的那两个数：接口拿不到时弹窗照样能算，金额也不会变。
+let unloadCfg = { CNY: 640, EUR: 80 };
+let unloadCfgMeta = {};
+let unloadCfgCurrencies = ['CNY', 'EUR'];
+
+const UNLOAD_SYMBOL = { CNY: '¥', EUR: '€' };
+const UNLOAD_CUR_NAME = { CNY: '人民币', EUR: '欧元' };
+
+function unloadFeeAmount(currency) {
+  const c = (currency === 'EUR') ? 'EUR' : 'CNY';
+  const v = Number(unloadCfg[c]);
+  return isFinite(v) && v >= 0 ? v : 0;
+}
+
+function unloadFeeTipText() {
+  return unloadCfgCurrencies.map(c => `${UNLOAD_SYMBOL[c] || ''}${unloadFeeAmount(c)}`).join(' / ');
+}
+
+function applyUnloadCfgFrom(p) {
+  // 填价弹窗的 /api/pricing/query 顺带把配置带回来了 —— 用它刷新本地那一份，
+  // 这样弹窗里的提示与计算永远跟服务端一致（不用再单独拉一次）。
+  if (p && p.unload_fee_config && typeof p.unload_fee_config === 'object') {
+    unloadCfg = Object.assign({}, unloadCfg, p.unload_fee_config);
+    unloadCfgMeta = p.unload_fee_config_meta || unloadCfgMeta;
+  }
+}
+
+async function loadUnloadCfg() {
+  try {
+    const r = await fetch('/api/unload-fee-config', { credentials: 'same-origin' });
+    const d = await r.json();
+    if (!r.ok || d.error) return;
+    if (Array.isArray(d.currencies) && d.currencies.length) unloadCfgCurrencies = d.currencies;
+    if (d.amounts && typeof d.amounts === 'object') unloadCfg = Object.assign({}, unloadCfg, d.amounts);
+    unloadCfgMeta = d.meta || {};
+  } catch (e) { /* 拿不到就用兜底值，不打断操作 */ }
+}
+
+async function openUnloadCfg() {
+  await loadUnloadCfg();
+  const metaLines = unloadCfgCurrencies
+    .filter(c => unloadCfgMeta[c] && (unloadCfgMeta[c].updated_at || unloadCfgMeta[c].operator))
+    .map(c => `${esc(c)}：${esc(unloadCfgMeta[c].updated_at || '')} ${esc(unloadCfgMeta[c].operator || '')}`);
+  const rows = unloadCfgCurrencies.map(c => `
+    <div class="form-item" style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+      <label style="min-width:130px;font-size:13px;color:var(--text-2)">${esc(UNLOAD_CUR_NAME[c] || c)}（${esc(UNLOAD_SYMBOL[c] || c)}）</label>
+      <input class="form-input" id="unloadAmt_${esc(c)}" type="number" min="0" step="0.01"
+             value="${unloadFeeAmount(c)}" style="max-width:170px">
+    </div>`).join('');
+  const root = document.getElementById('modalRoot');
+  root.innerHTML = `<div class="modal-overlay" onclick="if(event.target===this)closeModal()">
+    <div class="modal" style="max-width:480px">
+      <div class="modal-header">
+        <div class="modal-title">🏗 卸货费配置</div>
+        <button class="modal-close" onclick="closeModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div style="font-size:13px;color:var(--text-2);line-height:1.8;margin-bottom:12px">
+          收取条件：<b>超大件</b> + 客户<b>无叉车（需尾板车派送）</b>。<br>
+          金额<b>按订单币种</b>取下面对应那一行，自动计入该单「附加费」，费用说明里写「卸货费」。<br>
+          改了<b>只影响之后新算的单</b>；已经填过价的单按当初实际收的金额，不会被追改。
+        </div>
+        ${rows}
+        <div id="unloadCfgMeta" style="font-size:12px;color:var(--text-3);margin-top:8px">${metaLines.length ? ('最后修改 —— ' + metaLines.join('；')) : '还没有人改过（当前是系统初始金额）'}</div>
+        <div id="unloadCfgErr" style="font-size:12px;color:var(--warn);margin-top:6px"></div>
+      </div>
+      <div class="modal-footer" style="display:flex;justify-content:flex-end;gap:8px">
+        <button class="btn btn-ghost" onclick="closeModal()">取消</button>
+        <button class="btn btn-primary-solid" id="unloadCfgSave" onclick="saveUnloadCfg()">保存</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+async function saveUnloadCfg() {
+  const err = document.getElementById('unloadCfgErr');
+  const amounts = {};
+  for (const c of unloadCfgCurrencies) {
+    const el = document.getElementById(`unloadAmt_${c}`);
+    if (!el) continue;
+    const raw = el.value.trim();
+    if (raw === '') { if (err) err.textContent = `请填写${UNLOAD_CUR_NAME[c] || c}的金额`; return; }
+    const v = Number(raw);
+    if (!isFinite(v) || v < 0) { if (err) err.textContent = `${UNLOAD_CUR_NAME[c] || c}的金额必须是 ≥ 0 的数字`; return; }
+    amounts[c] = v;
+  }
+  const btn = document.getElementById('unloadCfgSave');
+  if (btn) btn.disabled = true;
+  try {
+    const r = await fetch('/api/unload-fee-config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ amounts }),
+    });
+    const d = await r.json();
+    if (!r.ok || d.error) { if (err) err.textContent = d.error || `保存失败（HTTP ${r.status}）`; return; }
+    unloadCfg = Object.assign({}, unloadCfg, d.amounts || amounts);
+    unloadCfgMeta = d.meta || unloadCfgMeta;
+    const changed = Object.keys(d.changed || {});
+    closeModal();
+    alert(changed.length ? `卸货费已更新：${changed.join('、')}` : '金额没有变化');
+  } catch (e) {
+    if (err) err.textContent = '网络错误，请重试';
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+/* ============ 填单价弹窗 ============ */
+function openPricing(orderNo, defaultCw, defaultVol) {
+  _pendingShots = [];   // v14.5.13：换一单就清空"待上传"（下面的渲染要用到，所以放在最前面）
+  const root = document.getElementById('modalRoot');
+  root.innerHTML = `<div class="modal-overlay" onclick="if(event.target===this)closeModal()">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title">💰 单价与运费 · ${esc(orderNo)}</div>
+        <button class="modal-close" onclick="closeModal()">✕</button>
+      </div>
+      <div class="modal-body" id="pricingBody"><div style="color:var(--text-3)">加载中...</div></div>
+    </div>
+  </div>`;
+
+  fetch(`/api/pricing/query?order_no=${encodeURIComponent(orderNo)}&customer_id=`, { credentials: 'same-origin' })
+    .then(r => r.json())
+    .then(p => { renderPricingForm(orderNo, p || {}, defaultCw, defaultVol); loadScreenshots(orderNo); })
+    .catch(() => { document.getElementById('pricingBody').innerHTML = '<div style="color:var(--danger)">加载失败，请重试</div>'; });
+}
+
+function renderPricingForm(orderNo, p, defaultCw, defaultVol) {
+  const isAdmin = currentUser && currentUser.role === 'admin';
+  // has_pricing = 已有价格（后端权威口径：价格字段有值），决定「填单价/改单价」与是否要写修改原因
+  // has_record  = sales_pricing 表里有行（截图上传会自动认领并留一条没有价格的空记录），决定是否显示「撤销认领」
+  const hasPricing = !!p.has_pricing;
+  const hasRecord = !!p.has_record;
+  currentIsAir = (p.express_line || '').indexOf('空运') >= 0;
+  // 计费重：已填过用已填值，否则用海鸥 payment_weight
+  const cw = (p.chargeable_weight != null && p.chargeable_weight !== '')
+    ? p.chargeable_weight : (defaultCw || '');
+  // 立方数：已填过用已填值，否则用海鸥 volume 向上取整两位小数
+  let vol;
+  if (p.total_volume != null && p.total_volume !== '') {
+    vol = p.total_volume;
+  } else if (defaultVol) {
+    vol = Math.ceil(defaultVol * 100) / 100;
+  } else {
+    vol = '';
+  }
+  const dv = p.discount != null ? p.discount : '';
+  // 附加费输入框显示「手动附加费」：若已含卸货费，先减去卸货费还原。
+  // v15.3.19：优先用**这一单当初实际收的**卸货费（p.unload_fee）——
+  //   拿「当前配置金额」倒减的话，配置一改，所有老单的手动附加费显示立刻错一截。
+  //   老单（这一列是 0 / 还没有）才按当前配置兜底。
+  // ⚠️ 兜底条件补上了 is_oversize：保存时是「超大件 **且** 无叉车」才收这笔钱，
+  //   原来的还原只看 unload_ability —— 勾过超大件又取消、卸货能力留着 none 的单
+  //   会被多减一笔，手动附加费显示偏小。
+  applyUnloadCfgFrom(p);
+  const pCur = (p.currency === 'EUR') ? 'EUR' : 'CNY';
+  const unloadFeeAmt = Number(p.unload_fee) > 0
+    ? Number(p.unload_fee)
+    : ((p.is_oversize && p.unload_ability === 'none') ? unloadFeeAmount(pCur) : 0);
+  const sv = (p.surcharge != null ? (p.surcharge - unloadFeeAmt) : '');
+  const locked = !!p.locked;
+  const fw = p.first_weight_price != null ? p.first_weight_price : '';
+  const aw = p.additional_weight_price != null ? p.additional_weight_price : '';
+
+  // 计价方式（v14.5.1 需求变更）：**空运默认就是「首重+续重」，操作员不需要去选**。
+  //   · 还没填过价 / 库里没记计价方式 → 直接默认「首重+续重」，弹窗打开就是那两个输入框；
+  //   · 本来就是首重+续重 → 保持；
+  //   · **已经按别的计价方式定过价**（历史数据：实测生产库有 46 张空运单是 元/kg）→ 保留它，
+  //     否则一打开弹窗就把人家按 kg 定好的价改成首重+续重，属于金额口径的静默变更。
+  // 非空运（海运/铁路等）不动：沿用库里的计价方式，没有则 元/kg。
+  const storedPt = p.price_type || '';
+  const airUseExtra = currentIsAir && (!hasPricing || !storedPt || storedPt === 'first_extra');
+  const initPriceType = airUseExtra ? 'first_extra' : (storedPt || 'kg');
+  const extraMode = (initPriceType === 'first_extra');
+  // v14.5.1 需求：空运的计价方式固定是「首重+续重」，**弹窗里不再显示「计价方式」这一行**。
+  // 只有一种例外：那张空运单已经按别的计价方式定过价（历史数据，全库 48 张、都不在待支付池里）——
+  // 把这一行留着，否则它的计价方式既看不见也改不了，而且一打开就会被静默改写。
+  const showPriceType = !(currentIsAir && airUseExtra);
+
+  // 指定销售：管理员填单价时显示（所有订单），默认选中当前负责人
+  // v14.5.16：原负责人已离职时不再默认选中任何人（下拉里也没有 TA 了），
+  // 放一个占位项逼管理员明确选接手人 —— 不选就保存，后端会提示「原负责人已离职，请指定接手该订单的销售」。
+  let ownerHtml = '';
+  const resignedWho = p.owner_resigned ? (p.owner_name ? `原负责人 ${p.owner_name} 已离职` : '原负责人账号已删除') : '';
+  if (isAdmin && p.sales_users && p.sales_users.length) {
+    const opts = p.sales_users.map(u =>
+      `<option value="${u.id}" ${(!p.owner_resigned && u.username === p.owner_name) ? 'selected' : ''}>${esc(u.username)}</option>`
+    ).join('');
+    const placeholder = p.owner_resigned
+      ? `<option value="" selected disabled>请选择接手的销售（${esc(resignedWho)}）</option>` : '';
+    ownerHtml = `<div class="form-item"><label>指定销售</label><select id="pricingOwnerSelect" class="form-input">${placeholder}${opts}</select></div>`;
+  } else if (!isAdmin && p.owner_resigned) {
+    ownerHtml = `<div class="form-item" style="grid-column:1/-1"><div style="font-size:12px;color:var(--danger);line-height:1.6">ℹ️ ${esc(resignedWho)}，本单现在任何销售都可以接手 —— 保存单价后由您负责。</div></div>`;
+  }
+
+  // 修改原因：**只有改已有价格才要**（订单已出库也是同一条规则，只是提示语更明确）。
+  // ⚠️ 原来的判定是 `hasPricing || locked`，而当时的 hasPricing 是「表里有行」——
+  // 上传付款截图会自动认领订单并 INSERT 一条价格全空的记录，于是**首次填价**
+  // 也会冒出「修改原因（必填）」，销售填完单价点保存就被拦下（实测 403 请填写修改原因）。
+  const needReason = hasPricing;
+  const reasonHtml = needReason
+    ? `<div class="form-item"><label>修改原因（必填）</label>
+        <input type="text" id="priceReason" class="form-input" placeholder="请填写修改原因">
+        ${locked ? '<div style="font-size:12px;color:var(--danger);margin-top:4px">⚠️ 该单已出库，修改已有单价必须说明原因</div>' : ''}
+      </div>`
+    : '';
+  // 驳回提示
+  const rejectTip = (p.audit_status === 'rejected')
+    ? `<div class="form-item" style="background:#FDECEA;padding:10px 12px;border-radius:8px;color:var(--danger);font-size:13px">⚠️ 该单已被财务驳回：${esc(p.reject_reason || '')}（修改后保存将重新提交审核）</div>`
+    : '';
+  // 付款方式（现付现结/到港付/清关后付/收货付）+ 是否开国外发票
+  const pt = (p.payment_type === 'port' || p.payment_type === 'clearance' || p.payment_type === 'receipt') ? p.payment_type : 'cash';
+  const needInvoice = p.need_invoice ? 'checked' : '';
+  const payTypeHtml = `<div class="form-item"><label>付款方式</label>
+    <div style="display:flex;gap:16px;margin-top:4px;flex-wrap:wrap">
+      <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:14px">
+        <input type="radio" name="payType" value="cash" ${pt === 'cash' ? 'checked' : ''} style="width:auto" onchange="onPayTypeChange()"> 现付现结
+      </label>
+      <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:14px">
+        <input type="radio" name="payType" value="port" ${pt === 'port' ? 'checked' : ''} style="width:auto" onchange="onPayTypeChange()"> 到港付
+      </label>
+      <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:14px">
+        <input type="radio" name="payType" value="clearance" ${pt === 'clearance' ? 'checked' : ''} style="width:auto" onchange="onPayTypeChange()"> 清关后付
+      </label>
+      <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:14px">
+        <input type="radio" name="payType" value="receipt" ${pt === 'receipt' ? 'checked' : ''} style="width:auto" onchange="onPayTypeChange()"> 收货付
+      </label>
+    </div>
+  </div>`;
+  const invoiceHtml = `<div class="form-item"><label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:14px;color:var(--text)">
+    <input type="checkbox" id="invoiceCheck" ${needInvoice} style="width:auto"> 需要开国外发票
+  </label></div>`;
+  // 币种选择
+  const cur = (p.currency === 'EUR') ? 'EUR' : 'CNY';
+  const currencyHtml = `<div class="form-item"><label>币种</label>
+    <select id="currencySelect" class="form-input" style="width:auto">
+      <option value="CNY" ${cur === 'CNY' ? 'selected' : ''}>人民币 (¥)</option>
+      <option value="EUR" ${cur === 'EUR' ? 'selected' : ''}>欧元 (€)</option>
+    </select>
+  </div>`;
+  // 超大件 + 卸货能力
+  const isOversize = p.is_oversize ? 'checked' : '';
+  const unloadNone = (p.unload_ability === 'none');
+  const oversizeHtml = `
+    <div class="form-item">
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:14px;color:var(--text)">
+        <input type="checkbox" id="oversizeCheck" ${isOversize} style="width:auto" onchange="onOversizeToggle()"> 超大件
+      </label>
+      <div id="unloadWrap" style="${isOversize ? '' : 'display:none'};margin-top:8px">
+        <label style="font-size:13px;color:var(--text-2)">客户卸货能力</label>
+        <div style="display:flex;gap:16px;margin-top:4px">
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:14px">
+            <input type="radio" name="unloadAbility" value="has" ${unloadNone ? '' : 'checked'} style="width:auto" onchange="onUnloadChange()"> 有叉车（可自卸）
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:14px">
+            <input type="radio" name="unloadAbility" value="none" ${unloadNone ? 'checked' : ''} style="width:auto" onchange="onUnloadChange()"> 无叉车（需尾板车派送）
+          </label>
+        </div>
+        <div id="unloadFeeTip" style="${unloadNone ? '' : 'display:none'};font-size:12px;color:var(--coral);margin-top:4px">将额外收取卸货费 ${esc(unloadFeeTipText())}（跟订单币种走；金额在工具条「🏗 卸货费」里配）</div>
+      </div>
+    </div>`;
+
+  document.getElementById('pricingBody').innerHTML = `
+    <div class="grid-2">
+      <div class="form-item" id="priceTypeItem" style="${showPriceType ? '' : 'display:none'}"><label>计价方式</label>
+        <select id="priceType" class="form-input" onchange="applyPriceMode(false)">
+          <option value="kg" ${p.price_type === 'kg' ? 'selected' : ''}>元/kg</option>
+          <option value="cbm" ${p.price_type === 'cbm' ? 'selected' : ''}>元/立方</option>
+          <option value="fixed" ${p.price_type === 'fixed' ? 'selected' : ''}>固定总价</option>
+          <option value="first_extra" ${p.price_type === 'first_extra' ? 'selected' : ''}>首重+续重</option>
+        </select>
+      </div>
+      ${(currentIsAir && !airUseExtra) ? `<div class="form-item" id="priceTypeHint"><div style="font-size:11px;color:var(--text-3)">本单是历史计价方式（已定过价），需要时在上一行切换</div></div>` : ''}
+      <div class="form-item" id="priceValueItem" style="${extraMode ? 'display:none' : ''}"><label id="priceValueLabel">单价 <span style="color:var(--danger)">*</span></label>
+        <input type="number" id="priceValue" step="0.01" class="form-input" value="${p.price_value != null ? p.price_value : ''}" oninput="updateFreightPreview()">
+      </div>
+      <div class="form-item" id="firstWeightItem" style="${extraMode ? '' : 'display:none'}"><label id="fwLabel">首重金额 (元)</label>
+        <input type="number" id="firstWeightPrice" step="0.01" class="form-input" value="${fw}" oninput="updateFreightPreview()">
+      </div>
+      <div class="form-item" id="additionalWeightItem" style="${extraMode ? '' : 'display:none'}"><label id="awLabel">续重单价 (元/kg)</label>
+        <input type="number" id="additionalWeightPrice" step="0.01" class="form-input" value="${aw}" oninput="updateFreightPreview()">
+      </div>
+      <div class="form-item"><label>计费重 (kg)</label>
+        <input type="number" id="cwInput" step="0.1" class="form-input" value="${cw}" oninput="onCwChange()">
+      </div>
+      <div class="form-item"><label>总立方数 (m³)</label>
+        <input type="number" id="volInput" step="0.001" class="form-input" value="${vol}" oninput="updateFreightPreview()">
+      </div>
+      <div class="form-item"><label>减免费用 (元)</label>
+        <input type="number" id="discountInput" step="0.01" min="0" class="form-input" value="${dv}" oninput="updateFreightPreview()">
+        <input type="text" id="discountNoteInput" class="form-input" style="margin-top:6px" placeholder="减免费用说明（填了费用必填）" value="${esc(p.discount_note || '')}">
+      </div>
+      <div class="form-item"><label>附加费 (元)</label>
+        <input type="number" id="surchargeInput" step="0.01" min="0" class="form-input" value="${sv}" oninput="updateFreightPreview()">
+        <input type="text" id="surchargeNoteInput" class="form-input" style="margin-top:6px" placeholder="附加费说明（填了费用必填）" value="${esc(p.surcharge_note || '')}">
+      </div>
+    </div>
+    ${ownerHtml}
+    ${rejectTip}
+    ${payTypeHtml}
+    ${invoiceHtml}
+    ${oversizeHtml}
+    ${currencyHtml}
+    <div class="form-item"><label>运费预览</label>
+      <div id="freightPreview" style="font-size:15px;color:var(--coral);font-weight:600">—</div>
+    </div>
+    ${reasonHtml}
+    <div class="form-item"><label>备注</label>
+      <input type="text" id="noteInput" class="form-input" placeholder="备注（可选）" value="${esc(p.note || '')}">
+    </div>
+    ${renderScreenshotArea(orderNo, p.related_orders, p.screenshot_count, pt)}
+    <div class="error-tip" id="errTip"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      ${hasRecord ? `<button class="btn btn-danger" onclick="showResetConfirm(${jsLit(orderNo)})">撤销认领</button>` : '<span></span>'}
+      <div>
+        <button class="btn btn-ghost" onclick="closeModal()">取消</button>
+        <button class="btn btn-primary-solid" onclick="savePricing(${jsLit(orderNo)})">💾 保存</button>
+      </div>
+    </div>`;
+  const _sel = document.getElementById('priceType');
+  if (_sel) _sel.value = initPriceType;   // 空运默认落到「首重+续重」
+  applyPriceMode();
+}
+
+// 计价方式 ↔ 输入框联动（v14.5.1）
+//   谁决定显示哪几个框：**计价方式下拉的值**（空运在渲染时已被默认成「首重+续重」）。
+//   老实现按计费重判断（空运 && <10kg）：空运重货、计费重没填的单、以及已按首重+续重定过价的单，
+//   下拉写着「首重+续重」却没有输入框可填，只填单价保存必被后端拦下 —— 现场就是「空运单提交不了」。
+function applyPriceMode() {
+  const sel = document.getElementById('priceType');
+  const extra = !!(sel && sel.value === 'first_extra');
+  const pvItem = document.getElementById('priceValueItem');
+  const fwItem = document.getElementById('firstWeightItem');
+  const awItem = document.getElementById('additionalWeightItem');
+  if (pvItem) pvItem.style.display = extra ? 'none' : '';
+  if (fwItem) fwItem.style.display = extra ? '' : 'none';
+  if (awItem) awItem.style.display = extra ? '' : 'none';
+  updateExtraRequired();
+  updateFreightPreview();
+}
+
+// 空运分档的必填标记（与后端 price_rule_error 同口径）：
+//   计费重 > 10kg → 只按 计费重×续重 算，首重金额可不填；
+//   计费重 ≤ 10kg（含没填）→ 首重金额 + 续重单价都必填且不为 0。
+function updateExtraRequired() {
+  const fwLabel = document.getElementById('fwLabel');
+  const awLabel = document.getElementById('awLabel');
+  if (!fwLabel || !awLabel) return;
+  const cwEl = document.getElementById('cwInput');
+  const w = (cwEl && cwEl.value !== '') ? parseFloat(cwEl.value) : null;
+  const over10 = (w != null && !isNaN(w) && w > 10);
+  const star = '<span style="color:var(--danger)"> *</span>';
+  fwLabel.innerHTML = '首重金额 (元)'
+    + (over10 ? '<span style="color:var(--text-3);font-size:11px">（计费重 &gt;10kg 可不填）</span>' : star);
+  awLabel.innerHTML = '续重单价 (元/kg)' + star;
+}
+
+function onCwChange() { applyPriceMode(); }
+
+// 安全取值：输入框不在 / 空 / 非数字 → null。
+// 预览现在**所有线路**都会跑（v14.5.3），取值一旦抛异常，openPricing 的 catch 会把
+// 整个弹窗换成「加载失败，请重试」—— 所以这里一律不直接 .value。
+function _num(id) {
+  const el = document.getElementById(id);
+  if (!el || el.value === '') return null;
+  const v = parseFloat(el.value);
+  return isNaN(v) ? null : v;
+}
+
+function updateFreightPreview() {
+  const el = document.getElementById('freightPreview');
+  if (!el) return;
+  const w = _num('cwInput');        // 计费重；留空按 0 处理（与后端 _freight 一致）
+  // 与 applyPriceMode 同一判据：预览必须跟「将要保存的计价方式」一致
+  const _ptSel = document.getElementById('priceType');
+  const extraMode = !!(_ptSel && _ptSel.value === 'first_extra');
+  let freight = null;
+  if (extraMode) {
+    const fwEl = document.getElementById('firstWeightPrice');
+    const awEl = document.getElementById('additionalWeightPrice');
+    const hasFw = !!fwEl && fwEl.value !== '', hasAw = !!awEl && awEl.value !== '';
+    if (hasFw || hasAw) {
+      const fw = hasFw ? parseFloat(fwEl.value) : 0;
+      const aw = hasAw ? parseFloat(awEl.value) : 0;
+      const cwv = (w == null) ? 0 : w;
+      if (!isNaN(fw) && !isNaN(aw)) {
+        // 空运计费（与后端 _freight 同口径，v14.5.6）：
+        //   计费重 ≤10kg → 首重 + 续重×(计费重−1)（≤1kg 只收首重）；>10kg → 计费重×续重（不加首重）
+        freight = (cwv > 10) ? (aw * cwv) : (fw + aw * Math.max(cwv - 1, 0));
+      }
+    }
+  } else {
+    const pv = _num('priceValue');
+    if (_ptSel && pv != null) {
+      if (_ptSel.value === 'fixed') {
+        freight = pv;  // 固定总价：总价 = 填写的金额，不乘计费重/体积
+      } else {
+        const base = _ptSel.value === 'kg' ? ((w == null) ? 0 : w) : ((_num('volInput') == null) ? 0 : _num('volInput'));
+        freight = pv * base;
+      }
+    }
+  }
+  const dv = _num('discountInput') || 0;
+  const sv = _num('surchargeInput') || 0;
+  if (freight == null || isNaN(freight)) {
+    el.textContent = '—';
+  } else {
+    const final = freight - dv + sv;
+    el.textContent = dv || sv ? `运费 ¥${freight.toFixed(2)} · 最终 ¥${final.toFixed(2)}` : `运费 ¥${freight.toFixed(2)}`;
+  }
+}
+
+function savePricing(orderNo) {
+  const errTip = document.getElementById('errTip');
+  errTip.textContent = '';
+  // 修改原因：只有修改（存在原因框）时才必填
+  const reasonEl = document.getElementById('priceReason');
+  let reason = '';
+  if (reasonEl) {
+    reason = reasonEl.value.trim();
+    if (!reason) { errTip.textContent = '请填写修改原因'; return; }
+  }
+  // 费用说明：填了费用（>0）才必填对应说明
+  const discountVal = document.getElementById('discountInput').value === '' ? null : parseFloat(document.getElementById('discountInput').value);
+  const surchargeVal = document.getElementById('surchargeInput').value === '' ? null : parseFloat(document.getElementById('surchargeInput').value);
+  const discountNote = (document.getElementById('discountNoteInput').value || '').trim();
+  const surchargeNote = (document.getElementById('surchargeNoteInput').value || '').trim();
+  if (discountVal && discountVal > 0 && !discountNote) { errTip.textContent = '请填写减免费用说明'; return; }
+  if (surchargeVal && surchargeVal > 0 && !surchargeNote) { errTip.textContent = '请填写附加费说明'; return; }
+
+  // 计价方式以**下拉选择**为准（v14.5.1）：
+  //   · 「首重+续重」（空运）→ **按计费重分档**：
+  //       计费重 > 10kg ：只按 计费重×续重 算 → 续重单价必填且不为 0，首重金额可不填；
+  //       计费重 ≤ 10kg（含没填）：首重 + 续重×(计费重−1) → 首重金额与续重单价都必填且不为 0；
+  //   · 其它（元/kg、元/立方、固定总价）→ 必须填单价。
+  // 与后端 pricing_rules.price_rule_error() 同一套判据（后端也会拦，两边口径必须一致）。
+  const cwRaw = document.getElementById('cwInput').value;
+  const cwNum = cwRaw === '' ? null : parseFloat(cwRaw);
+  const over10 = (cwNum != null && !isNaN(cwNum) && cwNum > 10);
+  const ptSel = document.getElementById('priceType');
+  const priceType = (ptSel && ptSel.value) ? ptSel.value : 'kg';
+  let priceValue, firstWeightPrice, additionalWeightPrice;
+  if (priceType === 'first_extra') {
+    priceValue = null;
+    const fwEl = document.getElementById('firstWeightPrice');
+    const awEl = document.getElementById('additionalWeightPrice');
+    const fwV = fwEl.value === '' ? null : parseFloat(fwEl.value);
+    const awV = awEl.value === '' ? null : parseFloat(awEl.value);
+    const fwOK = (fwV != null && !isNaN(fwV) && fwV > 0);
+    const awOK = (awV != null && !isNaN(awV) && awV > 0);
+    if (!awOK) {
+      errTip.textContent = over10 ? '计费重超过 10kg：续重单价必填且不能为 0' : '续重单价必填且不能为 0';
+      return;
+    }
+    if (!over10 && !fwOK) { errTip.textContent = '计费重不超过 10kg：首重金额必填且不能为 0'; return; }
+    firstWeightPrice = fwOK ? fwV : null;   // >10kg 时首重不参与计算，留空即传 null
+    additionalWeightPrice = awV;
+  } else {
+    priceValue = document.getElementById('priceValue').value === '' ? null : parseFloat(document.getElementById('priceValue').value);
+    firstWeightPrice = null;
+    additionalWeightPrice = null;
+    // v14.5.1：非首重模式下必须填单价（后端同样不接受「三个价格列全空」）。
+    if (priceValue == null) {
+      errTip.textContent = '请填写单价'; return;
+    }
+  }
+
+  // 超大件 + 卸货能力
+  const isOversize = (document.getElementById('oversizeCheck') && document.getElementById('oversizeCheck').checked) ? 1 : 0;
+  const unloadRadio = document.querySelector('input[name="unloadAbility"]:checked');
+  const unloadAbility = unloadRadio ? unloadRadio.value : 'has';
+  const curVal = document.getElementById('currencySelect') ? document.getElementById('currencySelect').value : 'CNY';
+  // 卸货费：超大件 + 无叉车需尾板车 → 跟币种走。金额读配置（v15.3.19；原来写死 80 / 640）。
+  // 服务端保存时会用同一份配置**再算一遍**并核对：不一致就 400（说明配置中途被人改过），
+  // 让操作员重开弹窗重算，而不是静默按新金额改钱。
+  const unloadFee = (isOversize && unloadAbility === 'none') ? unloadFeeAmount(curVal) : 0;
+  const finalSurcharge = ((surchargeVal || 0) + unloadFee);
+
+  // 卸货费自动写入附加费说明（与主系统口径一致：说明为空写「卸货费」，否则追加）
+  let finalSurchargeNote = surchargeNote;
+  if (unloadFee > 0) {
+    finalSurchargeNote = surchargeNote ? (surchargeNote + '；卸货费') : '卸货费';
+  }
+
+  // ⚠️ cwRaw 在本函数**前半段**已经读过（校验要用），这里绝不能再声明一次 ——
+  //    14.5.1 曾经因为重构时删掉它导致点保存抛 ReferenceError、页面毫无反应。
+  const payload = {
+    order_no: orderNo,
+    customer_id: '',
+    reason: reason,
+    price_type: priceType,
+    price_value: priceValue,
+    chargeable_weight: cwRaw === '' ? null : parseFloat(cwRaw),
+    total_volume: document.getElementById('volInput').value === '' ? null : parseFloat(document.getElementById('volInput').value),
+    first_weight_price: firstWeightPrice,
+    additional_weight_price: additionalWeightPrice,
+    payment_type: (document.querySelector('input[name="payType"]:checked') ? document.querySelector('input[name="payType"]:checked').value : 'cash'),
+    need_invoice: (document.getElementById('invoiceCheck') && document.getElementById('invoiceCheck').checked) ? 1 : 0,
+    is_oversize: isOversize,
+    unload_ability: unloadAbility,
+    // v15.3.19：这一单实际计入的卸货费（服务端按配置重算核对，不一致整笔拒绝）
+    unload_fee: unloadFee,
+    currency: curVal,
+    discount: discountVal,
+    surcharge: finalSurcharge,
+    discount_note: discountNote,
+    surcharge_note: finalSurchargeNote,
+    note: (document.getElementById('noteInput').value || '').trim(),
+  };
+  const ownerSelect = document.getElementById('pricingOwnerSelect');
+  if (ownerSelect && ownerSelect.value) payload.owner_id = parseInt(ownerSelect.value);
+  // v14.5.13：有"待上传"的截图时，先把它们按现在的金额/日期补传（这一步才校验金额与日期），
+  // 上传成功再保存价格 —— 这样"先选图、后填金额"的顺序也能一次点保存搞定。
+  // ⚠️ 没有待上传时**保持原来的同步保存**（不多一次微任务跳转：既少一个出错面，
+  //    也让"点保存 → 立刻发请求"这条既有行为、以及门禁里的同步探针都不受影响）。
+  function _postPricing() {
+    fetch('/api/pricing/save', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      credentials: 'same-origin',
+      body: JSON.stringify(payload)
+    })
+    .then(r => r.json())
+    .then(res => {
+      if (res.error) { errTip.textContent = res.error; return; }
+      closeModal();
+      refreshLocal();
+    })
+    .catch(() => { errTip.textContent = '保存失败，请稍后重试'; });
+  }
+  if (_pendingShots.length) {
+    uploadPendingShots(orderNo).then(function (ok) {
+      if (ok) _postPricing();   // 没传成功就已经提示过缺什么，保持弹窗让销售补齐
+    });
+  } else {
+    _postPricing();
+  }
+}
+
+function closeModal() {
+  document.getElementById('modalRoot').innerHTML = '';
+  // v14.5.13：关掉弹窗就丢掉"待上传"的截图，别带到下一单去
+  _pendingShots = [];
+}
+
+/* ============ 补单弹窗（v14.5.4）============ */
+// 场景：海鸥同步漏单。同步只把海鸥 status=2（待支付）的单写进本地，而一张单停在
+// 「待支付」的窗口很短（打包→发货常常只有几十分钟）；状态对齐也只做单向回填 ——
+// 本地没有的行永远不会被"发现"。于是销售在列表里根本看不到这一单。
+// 这里按 XY 单号（**唯一键**）去海鸥精确查一单补进来：已在待支付 / 已填过单价 / 海鸥查不到
+// 一律拒绝，绝不重复补出第二行。
+function openBackfill() {
+  const root = document.getElementById('modalRoot');
+  root.innerHTML = `<div class="modal-overlay" onclick="if(event.target===this)closeModal()">
+    <div class="modal" style="max-width:540px">
+      <div class="modal-header">
+        <div class="modal-title">➕ 补单 · 海鸥同步漏单</div>
+        <button class="modal-close" onclick="closeModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-item">
+          <label>XY 订单号 <span style="color:var(--danger)">*</span></label>
+          <input type="text" id="backfillOrderNo" class="form-input" placeholder="如 XY12853008243"
+                 autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();submitBackfill();}">
+        </div>
+        <div style="font-size:12px;color:var(--text-3);line-height:1.8;margin-top:4px">
+          · 系统按这个单号去<b>海鸥</b>精确查一单，查到就放进「待支付」，由你填单价；<br>
+          · <b>同一个单号只能补一次</b>：已在待支付 / 已填过单价的会被拒绝；海鸥查不到也会提示；<br>
+          · 补进来的单<b>不会因为海鸥那边已发货就被自动移出</b>，直到你填好单价。
+        </div>
+        <div class="error-tip" id="backfillErr"></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px">
+          <button class="btn btn-ghost" onclick="closeModal()">取消</button>
+          <button class="btn btn-primary-solid" id="backfillBtn" onclick="submitBackfill()">查海鸥并补单</button>
+        </div>
+      </div>
+    </div>
+  </div>`;
+  const el = document.getElementById('backfillOrderNo');
+  if (el) el.focus();
+}
+
+async function submitBackfill() {
+  const errEl = document.getElementById('backfillErr');
+  const btn = document.getElementById('backfillBtn');
+  const input = document.getElementById('backfillOrderNo');
+  if (!input || !errEl) return;
+  const orderNo = (input.value || '').trim().toUpperCase();
+  errEl.textContent = '';
+  if (!orderNo) { errEl.textContent = '请填写 XY 订单号'; return; }
+  if (!/^XY\d{6,}$/.test(orderNo)) { errEl.textContent = '订单号格式不对：应为 XY + 数字，如 XY12853008243'; return; }
+  if (btn) { btn.disabled = true; btn.textContent = '查询中…'; }
+  try {
+    const r = await fetch('/api/haiou/backfill', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ order_no: orderNo })
+    });
+    let d = {};
+    try { d = await r.json(); } catch (e) { d = {}; }
+    if (!r.ok || d.error) { errEl.textContent = d.error || ('补单失败（HTTP ' + r.status + '）'); return; }
+    closeModal();
+    // 补进来的单要立刻能看见：切回「全部」+ 按这个单号搜索 + 轻量刷新
+    kwType = 'order';
+    const kwEl = document.getElementById('kwInput');
+    if (kwEl) kwEl.value = orderNo;
+    const tog = document.getElementById('kwToggle');
+    if (tog) { tog.textContent = '单号'; if (kwEl) kwEl.placeholder = '单号（可多个，换行/逗号/空格）'; }
+    currentFilter = 'all';
+    currentPage = 1;
+    loadList();
+    const tip = '✅ 补单成功：' + orderNo
+      + (d.haiou_status_name ? '（海鸥：' + d.haiou_status_name + '）' : '')
+      + (d.express_line ? ' · ' + d.express_line : '')
+      + ' —— 已按单号筛选，请填单价';
+    setSyncTip(tip);
+    alert('补单成功：' + orderNo + '\n'
+      + (d.haiou_status_name ? '海鸥状态：' + d.haiou_status_name + '\n' : '')
+      + (d.action === 'revived' ? '（本地原来有这条已转出的记录，已放回待支付，没有新建行）\n' : '')
+      + '已放进「待支付」，请填单价。');
+  } catch (e) {
+    errEl.textContent = '网络错误：' + e;
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '查海鸥并补单'; }
+  }
+}
+
+// ============ 代理商归属（v15.0.15）============
+// 点列表里的「代理商」那一格打开本弹窗。写的是 order_agent_overrides（人工指定），
+// **不是** haiou_orders.agent_id —— 那一列每轮全量同步都会按群昵称重算并覆盖，
+// 改在那上面 30 分钟内就被刷回去了。末端打单页改的是同一行，账单也读同一个口径。
+function openAgentModal(orderNo, curAgentId, overridden) {
+  const cur = parseInt(curAgentId, 10) || 0;
+  const others = agentOptions.filter(a => !a.is_default);
+  const root = document.getElementById('modalRoot');
+  if (!others.length) {
+    root.innerHTML = `<div class="modal-overlay" onclick="if(event.target===this)closeModal()">
+      <div class="modal" style="max-width:480px">
+        <div class="modal-header">
+          <div class="modal-title">🏷️ 代理商归属 · ${esc(orderNo)}</div>
+          <button class="modal-close" onclick="closeModal()">✕</button>
+        </div>
+        <div class="modal-body">
+          <div style="font-size:13px;line-height:1.9">
+            系统里现在只有默认的「${esc(defaultAgentName)}」一家，没有别的代理商可选。<br>
+            代理商主数据在<b>主系统 → 库存管理 → 🏷️ 代理商</b>维护（门户这边只读），
+            先在那儿加一家，再回来改这一单的归属。
+          </div>
+          <div style="display:flex;justify-content:flex-end;margin-top:14px">
+            <button class="btn btn-ghost" onclick="closeModal()">知道了</button>
+          </div>
+        </div>
+      </div>
+    </div>`;
+    return;
+  }
+  // 下拉值：默认行（虾远）一律用 0 —— 归属的「默认档」存的就是 0，不是那一行的主键。
+  let opts = agentOptions.map(a => {
+    const v = a.is_default ? 0 : a.id;
+    const nm = a.short_name || a.full_name || '';
+    return `<option value="${v}" ${v === cur ? 'selected' : ''}>${esc(nm)}（${esc(a.order_prefix || '')}）${a.is_default ? ' · 默认' : ''}</option>`;
+  });
+  // 当前归属指向的代理商已被删掉时补一个 option —— <select> 会**静默吃掉**不存在的
+  // value，不补的话下拉显示成「虾远」，一点保存就把归属悄悄改掉了。
+  if (cur && !others.some(a => a.id === cur)) {
+    opts.unshift(`<option value="${cur}" selected>（已删除的代理商 id=${cur}）</option>`);
+  }
+  root.innerHTML = `<div class="modal-overlay" onclick="if(event.target===this)closeModal()">
+    <div class="modal" style="max-width:500px">
+      <div class="modal-header">
+        <div class="modal-title">🏷️ 代理商归属 · ${esc(orderNo)}</div>
+        <button class="modal-close" onclick="closeModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-item">
+          <label>归属代理商</label>
+          <select id="agentPick" class="form-input">${opts.join('')}</select>
+        </div>
+        <div class="error-tip" id="agentErr"></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px">
+          <button class="btn btn-ghost" onclick="closeModal()">取消</button>
+          ${overridden ? `<button class="btn btn-ghost" id="agentClearBtn" onclick="clearOrderAgent(${jsLit(orderNo)})"
+              title="删掉人工指定，归属回到同步按群昵称判定的那个">恢复自动判定</button>` : ''}
+          <button class="btn btn-primary-solid" id="agentSaveBtn" onclick="saveOrderAgent(${jsLit(orderNo)})">保存</button>
+        </div>
+      </div>
+    </div>
+  </div>`;
+  const sel = document.getElementById('agentPick');
+  if (sel) sel.focus();
+}
+
+// 「点错了」的退路：撤销人工指定，让归属回到同步的昵称判定。
+// 和「人工指定成虾远」不是一回事 —— 后者会把这一单永久钉在虾远上。
+async function clearOrderAgent(orderNo) {
+  const errEl = document.getElementById('agentErr');
+  const btn = document.getElementById('agentClearBtn');
+  if (btn) { btn.disabled = true; btn.textContent = '处理中…'; }
+  try {
+    const r = await fetch('/api/haiou/orders/' + encodeURIComponent(orderNo) + '/agent', {
+      method: 'DELETE', credentials: 'same-origin'
+    });
+    let d = {};
+    try { d = await r.json(); } catch (e) { d = {}; }
+    if (!r.ok || d.error) {
+      if (errEl) errEl.textContent = d.error || ('操作失败（HTTP ' + r.status + '）');
+      return;
+    }
+    closeModal();
+    loadList();
+    setSyncTip('✅ ' + orderNo + ' 已恢复自动判定：归属「' + (d.agent_name || defaultAgentName) + '」');
+  } catch (e) {
+    if (errEl) errEl.textContent = '网络错误：' + e;
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '恢复自动判定'; }
+  }
+}
+
+async function saveOrderAgent(orderNo) {
+  const sel = document.getElementById('agentPick');
+  const errEl = document.getElementById('agentErr');
+  const btn = document.getElementById('agentSaveBtn');
+  if (!sel || !errEl) return;
+  const agentId = parseInt(sel.value, 10) || 0;
+  errEl.textContent = '';
+  if (btn) { btn.disabled = true; btn.textContent = '保存中…'; }
+  try {
+    const r = await fetch('/api/haiou/orders/' + encodeURIComponent(orderNo) + '/agent', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ agent_id: agentId })
+    });
+    let d = {};
+    try { d = await r.json(); } catch (e) { d = {}; }
+    if (!r.ok || d.error) { errEl.textContent = d.error || ('保存失败（HTTP ' + r.status + '）'); return; }
+    closeModal();
+    loadList();
+    setSyncTip('✅ ' + orderNo + ' 的代理商归属已改为「' + (d.agent_name || defaultAgentName) + '」');
+  } catch (e) {
+    errEl.textContent = '网络错误：' + e;
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '保存'; }
+  }
+}
+
+function onOversizeToggle() {
+  const wrap = document.getElementById('unloadWrap');
+  const checked = document.getElementById('oversizeCheck') && document.getElementById('oversizeCheck').checked;
+  if (wrap) wrap.style.display = checked ? '' : 'none';
+  if (!checked) {
+    const r = document.querySelector('input[name="unloadAbility"][value="has"]');
+    if (r) r.checked = true;
+    const tip = document.getElementById('unloadFeeTip');
+    if (tip) tip.style.display = 'none';
+  } else {
+    onUnloadChange();
+  }
+}
+
+function onUnloadChange() {
+  const tip = document.getElementById('unloadFeeTip');
+  const r = document.querySelector('input[name="unloadAbility"]:checked');
+  if (tip) tip.style.display = (r && r.value === 'none') ? '' : 'none';
+}
+
+/* ============ 账单下载（v13 新增） ============ */
+// v13.0.10：原来这里读的是刷新按钮右侧那个独立的「客户ID」输入框，现在那个框删了 ——
+// 客户ID 直接取主搜索框（切到「ID号」时输入的就是客户ID），避免两个输入框各搜各的。
+function downloadBillByCustomer() {
+  const kw = (document.getElementById('kwInput').value || '').trim();
+  const ids = kw.split(/[\s,，;；]+/).filter(Boolean);
+  if (!ids.length) {
+    alert('请先在左边的搜索框里输入客户ID（如 2773049），再点「下载账单」。\n单张订单的账单请点列表行上的「账单」按钮。');
+    return;
+  }
+  if (ids.length > 1) {
+    alert('「下载账单」一次只导一个客户，请只保留一个客户ID。');
+    return;
+  }
+  // 客户ID 是纯数字（实测库里 1665 个已填价客户ID 无一例外）。
+  // ⚠️ 原来这里只挡 /^XY/ —— 自从有了代理商前缀（SYT…），粘一个代理商单号进来
+  //    就会被当成客户ID 发出去，换回一句「没有找到已填价的订单」，看着就是下载报错。
+  //    改成「不是纯数字就挡」，任何前缀（XY / SYT / WD / 以后新增的）都不会漏。
+  if (!/^\d+$/.test(ids[0])) {
+    alert('「下载账单」要的是客户ID（纯数字，如 2773049），你填的是「' + ids[0] + '」。\n单张订单的账单请点列表行上的「账单」按钮。');
+    return;
+  }
+  window.location.href = '/api/billing/export?customer_id=' + encodeURIComponent(ids[0]);
+}
+
+function downloadBillByOrder(orderNo) {
+  window.location.href = '/api/billing/export?order_no=' + encodeURIComponent(orderNo);
+}
+
+// 付款方式切换：现付现结不分首付/尾款 → 只隐藏那两个单选；
+// 「本次支付金额」对两种付款方式都保留（v14.5.2），提示文案跟着换。
+function onPayTypeChange() {
+  const r = document.querySelector('input[name="payType"]:checked');
+  const isCash = (r && r.value === 'cash');
+  const sw = document.getElementById('shotTypeWrap');
+  if (sw) sw.style.display = isCash ? 'none' : 'flex';
+  const hint = document.getElementById('amountHint');
+  if (hint) {
+    hint.textContent = isCash
+      ? '上传支付截图时，本次支付金额与本次支付日期都必须填（日期只能选今天及以前）：记为「收款」并计入「已收」，财务仍可驳回'
+      : '上传支付截图时，本次支付金额与本次支付日期都必须填（日期只能选今天及以前）；上传后立即计入「已收」，财务驳回该凭证时会从已收里剔除';
+  }
+}
+
+function onShotTypeChange() {
+  // 首付/尾款都需填本次支付金额，无需切换
+}
+
+/* ============ 付款截图（选填项） ============ */
+function renderScreenshotArea(orderNo, relatedOrders, shotCount, payType) {
+  // 默认只填「同客户其他待支付订单」，不含当前订单自己（当前订单后端会自动关联）
+  const defaultOrders = (relatedOrders || [])
+    .filter((v, i, a) => v && a.indexOf(v) === i).join('\n');
+  const cnt = Number(shotCount || 0);
+  // 现付现结不区分首付/尾款；到港付/清关后付/收货付才区分（v13 新增）
+  const isCash = (payType === 'cash');
+  // v14.5.2：**「本次支付金额」对所有付款方式都显示**（现付现结也要能记录当场收到的钱）；
+  // 现付现结隐藏的只有「首付/尾款」两个单选（它不分首尾），金额框与上传按钮照常。
+  // v14.5.10：新增「本次支付日期」。**上传支付截图时，金额与日期都必须填** ——
+  // 金额用来算「已收」，日期用来跟财务对账（以前只有金额，出一笔钱不知道是哪天的）。
+  // v14.5.12：这是**日期组件**（原生日历），并且**只能选今天及以前**（max=今天，未来日期选不了，
+  // 手输/脚本绕过也会被前端与后端各拦一道）——付款不可能发生在未来。
+  // v14.5.13：**不再预填默认日期**（现场反馈：预填了今天，反而以为不用选/选了又被覆盖）；
+  // 且整块输入框点一下就弹日历（原生 type=date 只有右边那个小图标能弹，很多人点不到 → "选不了"）。
+  const _today = todayStr();
+  const shotTypeHtml = `
+    <div id="shotTypeWrap" style="display:${isCash ? 'none' : 'flex'};gap:16px;margin-top:6px;flex-wrap:wrap">
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:14px">
+          <input type="radio" name="shotType" value="first" checked style="width:auto" onchange="onShotTypeChange()"> 首付截图
+        </label>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:14px">
+          <input type="radio" name="shotType" value="tail" style="width:auto" onchange="onShotTypeChange()"> 尾款截图
+        </label>
+    </div>
+    <div id="amountWrap" style="margin-top:8px;display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end">
+      <div>
+        <label style="font-size:13px;color:var(--text-2)">本次支付金额（元）<span style="color:var(--danger)"> *</span></label>
+        <input type="number" id="amountInput" step="0.01" min="0" class="form-input" style="margin-top:4px;width:200px" placeholder="如 500">
+      </div>
+      <div>
+        <label style="font-size:13px;color:var(--text-2)">本次支付日期 <span style="color:var(--danger)"> *</span>
+          <span style="font-size:11px;color:var(--text-3)">（点一下选日期，只能选今天及以前）</span></label>
+        <input type="date" id="paidDateInput" class="form-input" style="margin-top:4px;width:180px"
+               max="${_today}" onclick="pickDate(this)" onfocus="pickDate(this)">
+      </div>
+    </div>
+    <div id="amountHint" style="font-size:11px;color:var(--text-3);margin-top:4px">${isCash
+      ? '上传支付截图时，本次支付金额与本次支付日期都必须填（日期只能选今天及以前）：记为「收款」并计入「已收」，财务仍可驳回'
+      : '上传支付截图时，本次支付金额与本次支付日期都必须填（日期只能选今天及以前）；上传后立即计入「已收」，财务驳回该凭证时会从已收里剔除'}</div>`;
+  return `
+    <div class="form-item" style="margin-top:4px" id="shotArea" ondragover="onShotDragOver(event)" ondragleave="onShotDragLeave(event)" ondrop="onShotDrop(event, '${esc(orderNo)}')">
+      <label>付款截图（选填）</label>
+      ${shotTypeHtml}
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px">
+        <label class="btn btn-ghost" style="cursor:pointer;margin:0">
+          上传截图
+          <input type="file" id="shotInput" accept="image/*" multiple style="display:none" onchange="uploadScreenshots(${jsLit(orderNo)})">
+        </label>
+        <span style="font-size:12px;color:var(--text-3)">可拖拽图片到此处</span>
+        <span id="shotCountHint" style="font-size:12px;color:var(--text-3)">${cnt ? `已上传 ${cnt} 张` : '暂未上传'}</span>
+      </div>
+      <div style="font-size:12px;color:var(--text-3);margin-top:4px">选填：不传也能保存，可稍后再补传（先选图、后填金额与日期也可以，点「保存」时一起提交）</div>
+      <div id="pendingShots"></div>
+      <div class="form-item" style="margin-top:8px">
+        <label style="font-size:13px;color:var(--text-2)">关联订单号（这张截图同时挂到哪些订单，可增删，换行/逗号/空格分隔）</label>
+        <textarea id="orderNosInput" class="form-input" rows="3" style="width:100%;resize:vertical;font-family:monospace" placeholder="多个订单号，换行/逗号/空格分隔">${esc(defaultOrders)}</textarea>
+      </div>
+      <div id="shotList" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"></div>
+    </div>`;
+}
+
+function onShotDragOver(e) {
+  e.preventDefault();
+  e.currentTarget.style.outline = '2px dashed var(--primary)';
+}
+
+function onShotDragLeave(e) {
+  e.currentTarget.style.outline = '';
+}
+
+function onShotDrop(e, orderNo) {
+  e.preventDefault();
+  e.currentTarget.style.outline = '';
+  const files = e.dataTransfer && e.dataTransfer.files;
+  if (!files || !files.length) return;
+  uploadShotFiles(orderNo, files);
+}
+
+// v14.5.13：选了图片但「本次支付金额/日期」还没填时，**不弹窗、不上传、也不丢文件** ——
+// 先把文件记在 _pendingShots 里，界面上提示"待上传"，等销售填好金额与日期点「保存」时自动补传。
+// 现场反馈的那条"上传图片完成之后，点保存提示填写支付金额"就是这么来的：
+// 原来的实现在**选图那一刻**就要求金额，销售通常先选图再填金额，于是每次都被拦下、图也没传上去。
+let _pendingShots = [];
+
+function _renderPendingShots() {
+  const el = document.getElementById('pendingShots');
+  if (!el) return;
+  if (!_pendingShots.length) { el.innerHTML = ''; return; }
+  el.innerHTML = '<div style="margin-top:6px;font-size:12px;color:var(--coral)">'
+    + '📎 待上传 ' + _pendingShots.length + ' 张：' + _pendingShots.map(f => esc(f.name)).join('、')
+    + ' —— 填好「本次支付金额」与「本次支付日期」后点「保存」会自动上传</div>';
+}
+
+function uploadShotFiles(orderNo, files) {
+  if (!files || !files.length) return;
+  const _amtNow = document.getElementById('amountInput');
+  const _dateNow = document.getElementById('paidDateInput');
+  const _amtV = _amtNow ? (_amtNow.value || '').trim() : '';
+  const _dateV = _dateNow ? (_dateNow.value || '').trim() : '';
+  if (!_amtV || parseFloat(_amtV) <= 0 || !_dateV) {
+    // 金额/日期还没填 → 挂起，等保存时一起提交（见 savePricing）
+    _pendingShots = _pendingShots.concat(Array.prototype.slice.call(files));
+    _renderPendingShots();
+    return;
+  }
+  const fd = new FormData();
+  fd.append('order_no', orderNo);
+  const nosInput = document.getElementById('orderNosInput');
+  fd.append('order_nos', nosInput ? nosInput.value : '');
+  // 截图类型 + 本次支付金额 + 本次支付日期（v14.5.10 起上传即为"记一笔钱"）：
+  //   · 到港付/清关后付/收货付：选首付/尾款 → 记 first / tail；
+  //   · **现付现结**：不选首尾 → 记 receipt（就是「收款」，计入已收，财务仍可驳回）。
+  //   ⚠️ v14.5.10 需求：「上传支付截图后，本次支付金额和本次支付日期必须填写」——
+  //      两项缺一不可（后端同样校验）：金额算「已收」，日期用于财务对账。
+  //      这条规则只作用于**收款类截图**；API 仍保留 normal（纯凭证、不带钱）的通道给其它入口。
+  const payTypeRadio = document.querySelector('input[name="payType"]:checked');
+  const isCash = (payTypeRadio && payTypeRadio.value === 'cash');
+  const amtEl = document.getElementById('amountInput');
+  const amtRaw = amtEl ? amtEl.value : '';
+  const dateEl = document.getElementById('paidDateInput');
+  const paidDate = dateEl ? (dateEl.value || '').trim() : '';
+  if (!amtRaw || parseFloat(amtRaw) <= 0) { alert('请填写本次支付金额'); return; }
+  if (!paidDate) { alert('请填写本次支付日期'); return; }
+  if (paidDate > todayStr()) { alert('本次支付日期不能晚于今天（只能选今天及以前）'); return; }
+  let st = 'receipt';
+  if (!isCash) {
+    const shotType = document.querySelector('input[name="shotType"]:checked');
+    st = shotType ? shotType.value : 'first';
+  }
+  fd.append('amount', amtRaw);
+  fd.append('paid_date', paidDate);
+  fd.append('shot_type', st);
+  for (const f of files) fd.append('files', f);
+  fetch('/api/payment-screenshots/upload', { method: 'POST', credentials: 'same-origin', body: fd })
+    .then(r => r.json())
+    .then(res => {
+      if (res.error) { alert(res.error); return; }
+      if (res.invalid_orders && res.invalid_orders.length) {
+        alert('以下订单号不存在，已忽略：\n' + res.invalid_orders.join('\n'));
+      }
+      _pendingShots = [];
+      _renderPendingShots();
+      loadScreenshots(orderNo);
+    })
+    .catch(() => alert('上传失败，请稍后重试'));
+}
+
+// v14.5.13：把挂起的截图按当前的金额/日期补传（保存前调用）。
+// 返回 Promise<true|false>：true = 可以继续保存；false = 已经提示过原因，别保存。
+function uploadPendingShots(orderNo) {
+  if (!_pendingShots.length) return Promise.resolve(true);
+  const amtEl = document.getElementById('amountInput');
+  const dateEl = document.getElementById('paidDateInput');
+  const amt = amtEl ? (amtEl.value || '').trim() : '';
+  const date = dateEl ? (dateEl.value || '').trim() : '';
+  if (!amt || parseFloat(amt) <= 0) { alert('请填写本次支付金额'); return Promise.resolve(false); }
+  if (!date) { alert('请填写本次支付日期'); return Promise.resolve(false); }
+  if (date > todayStr()) { alert('本次支付日期不能晚于今天（只能选今天及以前）'); return Promise.resolve(false); }
+  const payTypeRadio = document.querySelector('input[name="payType"]:checked');
+  const isCash = (payTypeRadio && payTypeRadio.value === 'cash');
+  let st = 'receipt';
+  if (!isCash) {
+    const shotType = document.querySelector('input[name="shotType"]:checked');
+    st = shotType ? shotType.value : 'first';
+  }
+  const fd = new FormData();
+  fd.append('order_no', orderNo);
+  const nosInput = document.getElementById('orderNosInput');
+  fd.append('order_nos', nosInput ? nosInput.value : '');
+  fd.append('amount', amt);
+  fd.append('paid_date', date);
+  fd.append('shot_type', st);
+  for (const f of _pendingShots) fd.append('files', f);
+  return fetch('/api/payment-screenshots/upload', { method: 'POST', credentials: 'same-origin', body: fd })
+    .then(r => r.json())
+    .then(res => {
+      if (res.error) { alert(res.error); return false; }
+      _pendingShots = [];
+      _renderPendingShots();
+      loadScreenshots(orderNo);
+      return true;
+    })
+    .catch(() => { alert('截图上传失败，请稍后重试'); return false; });
+}
+
+// v14.5.13：点整块日期框就弹日历。
+// 原生的 <input type="date"> 只有右边那个小图标能弹出日历，现场很多人点不到（以为"选不了日期"）；
+// showPicker() 需要用户手势，所以在 click/focus 里调，并容错（老浏览器没有这个方法 / 非手势调用会抛）。
+function pickDate(el) {
+  try { if (el && typeof el.showPicker === 'function') el.showPicker(); } catch (e) { /* 忽略 */ }
+}
+
+// v14.5.11：改一条已有支付记录的「本次支付日期」（填单价/改单价弹窗里的截图列表）。
+// 为什么要放在这里：现付现结订单**没有「确认收款」按钮**，那个能改金额的支付记录表打不开，
+// 所以日期必须能在这张截图列表上就地改 —— 同一接口、同样的权限与留痕。
+// v14.6.1：这里原来**只能改日期**，金额没有输入框 —— 而现付现结的单没有「确认收款」
+// 按钮（那个能改金额的表打不开），于是历史截图一旦没填金额，就再也没有地方补。
+// 实测生产库 219 张首付截图 amount=0 卡在这里。现在金额与日期一起提交，
+// 接口本来就是两个字段都收（amount 与 paid_date 至少给一个）。
+function saveShotDate(sid, orderNo) {
+  const el = document.getElementById('sd_' + sid);
+  const v = el ? (el.value || '').trim() : '';
+  const aEl = document.getElementById('sa_' + sid);
+  const aRaw = aEl ? (aEl.value || '').trim() : '';
+  const body = {};
+  if (aRaw !== '') {
+    const a = parseFloat(aRaw);
+    if (isNaN(a) || a < 0) { alert('金额必须是不小于 0 的数字'); return; }
+    body.amount = a;
+  }
+  if (v) {
+    if (v > todayStr()) { alert('本次支付日期不能晚于今天（只能选今天及以前）'); return; }
+    body.paid_date = v;
+  }
+  if (!('amount' in body) && !('paid_date' in body)) { alert('请填写本次支付金额或本次支付日期'); return; }
+  fetch('/api/payment-screenshots/' + sid + '/amount', {
+    method: 'POST', credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  })
+    .then(r => r.json())
+    .then(res => {
+      if (res.error) { alert(res.error); return; }
+      loadScreenshots(orderNo);
+    })
+    .catch(() => alert('保存失败，请稍后重试'));
+}
+
+function loadScreenshots(orderNo) {
+  fetch('/api/payment-screenshots?order_no=' + encodeURIComponent(orderNo), { credentials: 'same-origin' })
+    .then(r => r.json())
+    .then(d => {
+      const el = document.getElementById('shotList');
+      if (!el) return;
+      // 张数提示同步（截图是选填项，只做提示不做拦截）
+      const hint = document.getElementById('shotCountHint');
+      const n = (d.items || []).length;
+      if (hint) hint.textContent = n ? `已上传 ${n} 张` : '暂未上传';
+      if (!n) {
+        el.innerHTML = '<span style="font-size:12px;color:var(--text-3)">暂无截图</span>';
+        return;
+      }
+      el.innerHTML = d.items.map(s => {
+        const rel = (s.related_orders || []).join('、');
+        // v13 新增：首付/尾款标签 + 本次支付金额 + 审核状态
+        // v13.0.8：确认收款也走同一张表（shot_type='receipt'），这里一并显示
+        const typeLabel = s.shot_type === 'tail' ? '尾款' : (s.shot_type === 'first' ? '首付' : (s.shot_type === 'receipt' ? '收款' : ''));
+        // v14.5.10：首付/尾款/收款都显示金额；有日期的一并显示（现付现结的收款也在这里）
+        const amountLabel = (s.amount && s.shot_type !== 'normal') ? ' ¥' + esc(String(s.amount)) : '';
+        const paidDateLabel = s.paid_date ? (' · ' + esc(String(s.paid_date))) : '';
+        const auditLabel = s.audit_status === 'approved' ? '已审核'
+          : (s.audit_status === 'rejected' ? ('已驳回' + (s.reject_reason ? '：' + esc(s.reject_reason) : '')) : '待审核');
+        const auditColor = s.audit_status === 'approved' ? 'var(--green)'
+          : (s.audit_status === 'rejected' ? 'var(--coral)' : 'var(--text-3)');
+        return `
+        <div style="display:flex;flex-direction:column;gap:4px;align-items:center">
+          <div style="position:relative;width:72px;height:72px;border:1px solid var(--card-border);border-radius:6px;overflow:hidden;background:var(--bg-soft)">
+            <img src="/screenshots/${esc(s.filename)}" style="width:100%;height:100%;object-fit:cover;cursor:pointer" onclick="viewScreenshot(${jsLit('/screenshots/' + s.filename)})" title="${esc(s.original || s.filename)}">
+            <button onclick="deleteScreenshot(${s.id}, ${jsLit(orderNo)})" style="position:absolute;top:2px;right:2px;background:rgba(0,0,0,.6);color:#fff;border:none;border-radius:3px;width:18px;height:18px;font-size:11px;line-height:1;cursor:pointer" title="删除">×</button>
+          </div>
+          <div style="font-size:11px;color:var(--text-2);max-width:120px;text-align:center;line-height:1.3;word-break:break-all">${typeLabel}${amountLabel}${paidDateLabel} <span style="color:${auditColor}">${auditLabel}</span></div>
+          ${(s.shot_type === 'first' || s.shot_type === 'tail' || s.shot_type === 'receipt') ? `
+          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;justify-content:center"
+               title="本次支付金额 / 本次支付日期填错了可以直接改，改完点「存」">
+            <input type="number" step="0.01" min="0" id="sa_${s.id}" class="form-input"
+                   style="width:78px;padding:1px 4px;font-size:11px"
+                   value="${(s.amount && s.amount > 0) ? esc(String(s.amount)) : ''}"
+                   placeholder="金额" title="本次支付金额（历史截图没填的可以在这里补）">
+            <input type="date" id="sd_${s.id}" class="form-input" style="width:116px;padding:1px 4px;font-size:11px"
+                   value="${esc(s.paid_date || '')}" max="${todayStr()}" title="只能选今天及以前"
+                   onclick="pickDate(this)" onfocus="pickDate(this)">
+            <button class="btn btn-ghost" style="padding:1px 6px;font-size:11px" onclick="saveShotDate(${s.id}, ${jsLit(orderNo)})">存</button>
+          </div>` : ''}
+          <div style="font-size:11px;color:var(--text-3);max-width:120px;text-align:center;line-height:1.3;word-break:break-all">关联：${esc(rel)}</div>
+        </div>`;
+      }).join('');
+    })
+    .catch(() => {});
+}
+
+function uploadScreenshots(orderNo) {
+  const input = document.getElementById('shotInput');
+  if (!input || !input.files || !input.files.length) return;
+  uploadShotFiles(orderNo, input.files);
+  input.value = '';
+}
+
+function deleteScreenshot(id, orderNo) {
+  if (!confirm('确定删除这张截图？')) return;
+  fetch('/api/payment-screenshots/' + id, { method: 'DELETE', credentials: 'same-origin' })
+    .then(r => r.json())
+    .then(res => { if (res.error) { alert(res.error); return; } loadScreenshots(orderNo); })
+    .catch(() => alert('删除失败'));
+}
+
+function viewScreenshot(url) {
+  window.open(url, '_blank');
+}
+
+/* ============ 确认收款（v13.0.8） ============ */
+// 金额一律取自后端（/api/payment/receipt），前端只做展示与提交 —— 绝不在前端重算金额，
+// 否则又开出一份口径，迟早和列表 / 账单对不上。
+let receiptFileObj = null;   // 当前选中的收款截图（拖拽 / 点击选择两条路径共用这一份状态）
+
+function openReceipt(orderNo) {
+  receiptFileObj = null;
+  const root = document.getElementById('modalRoot');
+  root.innerHTML = `
+    <div class="modal-overlay" onclick="if(event.target===this)closeModal()">
+      <div class="modal">
+        <div class="modal-header">
+          <div class="modal-title">💰 确认收款 · ${esc(orderNo)}</div>
+          <button class="modal-close" onclick="closeModal()">✕</button>
+        </div>
+        <div class="modal-body" id="receiptBody"><div style="color:var(--text-3)">加载中...</div></div>
+      </div>
+    </div>`;
+  loadReceipt(orderNo);
+}
+
+// 单独抽出来：改完金额后要整块重绘（已收 / 应收 / 记录三处必须一起刷新）
+function loadReceipt(orderNo) {
+  fetch('/api/payment/receipt?order_no=' + encodeURIComponent(orderNo), { credentials: 'same-origin' })
+    .then(r => r.json())
+    .then(d => {
+      const body = document.getElementById('receiptBody');
+      if (!body) return;
+      if (d.error) { body.innerHTML = '<div style="color:var(--danger);padding:8px 0">' + esc(d.error) + '</div>'; return; }
+      renderReceiptForm(orderNo, d);
+      // 重绘后把已选文件恢复显示（用户可能先选了图、再去改某条记录的金额）
+      if (receiptFileObj) _receiptShowFile(receiptFileObj);
+    })
+    .catch(() => {
+      const body = document.getElementById('receiptBody');
+      if (body) body.innerHTML = '<div style="color:var(--danger)">加载失败，请重试</div>';
+    });
+}
+
+function _receiptErr(m) { const el = document.getElementById('receiptErr'); if (el) { el.textContent = m; el.style.display = 'block'; } }
+function _receiptClearErr() { const el = document.getElementById('receiptErr'); if (el) el.style.display = 'none'; }
+
+/* ---------- 收款截图：拖拽 / 点击选择，两条路径共用同一份状态 ---------- */
+function _receiptShowFile(f) {
+  const drop = document.getElementById('receiptDrop');
+  const hint = document.getElementById('receiptDropHint');
+  const nameEl = document.getElementById('receiptFileName');
+  const prev = document.getElementById('receiptPreview');
+  if (hint) hint.style.display = 'none';
+  if (nameEl) { nameEl.textContent = f.name + '（' + Math.max(1, Math.round(f.size / 1024)) + ' KB）'; nameEl.style.display = 'block'; }
+  if (prev && /^image\//.test(f.type || '')) {
+    const rd = new FileReader();
+    rd.onload = e => { prev.src = e.target.result; prev.style.display = 'block'; };
+    rd.readAsDataURL(f);
+  }
+  if (drop) { drop.style.borderColor = 'var(--green)'; drop.style.background = '#f2fbf5'; }
+}
+
+function _receiptSetFile(f) {
+  if (!f) return;
+  if (!/^image\//.test(f.type || '')) { _receiptErr('只支持图片文件（png / jpg / gif / webp / bmp）'); return; }
+  if (f.size > 10 * 1024 * 1024) { _receiptErr('图片超过 10MB，请压缩后再传'); return; }
+  receiptFileObj = f;
+  _receiptClearErr();
+  _receiptShowFile(f);
+}
+
+function onReceiptFilePicked(input) { _receiptSetFile(input && input.files && input.files[0]); }
+
+function onReceiptDragOver(e) {
+  e.preventDefault(); e.stopPropagation();
+  const d = document.getElementById('receiptDrop');
+  if (d) d.style.borderColor = 'var(--coral)';
+}
+
+function onReceiptDragLeave(e) {
+  e.preventDefault(); e.stopPropagation();
+  const d = document.getElementById('receiptDrop');
+  if (d) d.style.borderColor = receiptFileObj ? 'var(--green)' : 'var(--card-border)';
+}
+
+function onReceiptDrop(e) {
+  e.preventDefault(); e.stopPropagation();
+  const dt = e.dataTransfer;
+  if (!dt || !dt.files || !dt.files.length) {
+    // 从浏览器里拖一张图过来时 dataTransfer.files 是空的（只有 URL）—— 明确提示，别静默失败
+    _receiptErr('没有识别到文件，请直接从文件夹里把图片拖进来');
+    return;
+  }
+  _receiptSetFile(dt.files[0]);
+}
+
+/* ---------- 支付记录：金额 / 本次支付日期都可修正 ---------- */
+// v13.0.9：历史首付截图上传时没有金额字段（实测 193 张里 192 张 amount=0），
+// 于是这些单明明有凭证却显示「已收 0、应收=全款」。这里允许就地补录，不用重传图。
+// v14.5.11：**本次支付日期同样可改**（传错日期、或老记录根本没有日期），
+// 两个字段一起提交，后端 amount / paid_date 各自留痕到 sales_pricing_log。
+function saveRecordFix(sid, orderNo) {
+  const el = document.getElementById('amt_' + sid);
+  const v = el ? parseFloat(el.value) : NaN;
+  const dtEl = document.getElementById('dt_' + sid);
+  _receiptClearErr();
+  if (isNaN(v) || v < 0) { _receiptErr('金额必须是不小于 0 的数字'); return; }
+  const body = { amount: v };
+  if (dtEl) {
+    const d = (dtEl.value || '').trim();
+    if (!d) { _receiptErr('请填写本次支付日期'); return; }
+    if (d > todayStr()) { _receiptErr('本次支付日期不能晚于今天（只能选今天及以前）'); return; }
+    body.paid_date = d;
+  }
+  fetch('/api/payment-screenshots/' + sid + '/amount', {
+    method: 'POST', credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  })
+    .then(r => r.json())
+    .then(res => {
+      if (res.error) { _receiptErr(res.error); return; }
+      loadReceipt(orderNo);   // 已收 / 应收 / 记录三处一起刷新
+      loadList();
+    })
+    .catch(() => _receiptErr('保存失败，请重试'));
+}
+
+function renderReceiptForm(orderNo, d) {
+  const sym = d.currency === 'EUR' ? '€' : '¥';
+  const curLabel = d.currency === 'EUR' ? '欧元（EUR）' : '人民币（CNY）';
+  const records = d.records || [];
+  const listHtml = records.length ? records.map(s => {
+    const amt = (s.amount || s.amount === 0) ? (sym + esc(String(s.amount))) : '—';
+    const audit = s.audit_status === 'approved' ? '<span style="color:var(--green)">已确认</span>'
+      : (s.audit_status === 'rejected' ? '<span style="color:var(--coral)">已驳回</span>' : '<span style="color:var(--text-3)">待审核</span>');
+    // 首付 / 尾款 / 收款 才有金额与日期可改；普通截图是纯凭证，保持只读
+    const editable = (s.shot_type === 'first' || s.shot_type === 'tail' || s.shot_type === 'receipt');
+    const amtCell = editable
+      ? '<span style="white-space:nowrap;display:inline-flex;align-items:center;gap:4px">'
+        + '<input id="amt_' + s.id + '" type="number" step="0.01" min="0" class="form-input" '
+        + 'style="width:92px;padding:2px 6px;font-size:12px;text-align:right" '
+        + 'value="' + esc(s.amount == null ? '' : String(s.amount)) + '">'
+        + '<button class="btn btn-ghost" style="padding:2px 8px;font-size:11px" '
+        + 'onclick="saveRecordFix(' + s.id + ', ' + jsLit(orderNo) + ')">保存</button></span>'
+      : '<span style="color:var(--text-3)">' + amt + '</span>';
+    // v14.5.11：本次支付日期可改（和金额一起保存；老记录没日期也能补）
+    const dateCell = editable
+      ? '<input id="dt_' + s.id + '" type="date" class="form-input" '
+        + 'style="width:130px;padding:2px 6px;font-size:12px" max="' + todayStr() + '" '
+        + 'title="只能选今天及以前" onclick="pickDate(this)" onfocus="pickDate(this)" '
+        + 'value="' + esc(s.paid_date || '') + '">'
+      : '<span style="color:var(--text-3)">' + (s.paid_date ? esc(s.paid_date) : '—') + '</span>';
+    return `<tr>
+      <td style="white-space:nowrap">${esc((s.created_at || '').slice(0, 16))}</td>
+      <td>${esc(s.type_label || '')}</td>
+      <td style="white-space:nowrap;color:var(--coral);font-weight:500">${amtCell}</td>
+      <td style="white-space:nowrap">${dateCell}</td>
+      <td>${audit}</td>
+      <td>${esc(s.uploaded_by || '')}</td>
+      <td><img src="/screenshots/${esc(s.filename)}" style="width:34px;height:34px;object-fit:cover;border-radius:4px;cursor:pointer" onclick="viewScreenshot(${jsLit('/screenshots/' + s.filename)})" title="点击查看大图"></td>
+    </tr>`;
+  }).join('') : '<tr><td colspan="7" style="text-align:center;color:var(--text-3);padding:10px">暂无支付记录</td></tr>';
+
+  document.getElementById('receiptBody').innerHTML = `
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:14px">
+      <div><div style="font-size:12px;color:var(--text-3);margin-bottom:4px">结算币种</div>
+        <div class="form-input" style="background:var(--bg-soft);color:var(--text-2)">${esc(curLabel)}</div></div>
+      <div><div style="font-size:12px;color:var(--text-3);margin-bottom:4px">订单总价</div>
+        <div class="form-input" style="background:var(--bg-soft);color:var(--text-2)">${sym}${esc(String(d.total_amount))}</div></div>
+      <div><div style="font-size:12px;color:var(--text-3);margin-bottom:4px">应收金额</div>
+        <div class="form-input" style="background:var(--bg-soft);color:var(--coral);font-weight:600">${sym}${esc(String(d.due_amount))}</div></div>
+    </div>
+    <div style="font-size:12px;color:var(--text-3);margin-bottom:14px">已收 ${sym}${esc(String(d.paid_total))}</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px">
+      <div><div style="font-size:13px;color:var(--text-2);margin-bottom:6px">收款金额 <span style="color:var(--coral)">*</span></div>
+        <input id="receiptAmount" class="form-input" type="number" step="0.01" min="0.01" value="${esc(String(d.due_amount))}" placeholder="本次收到多少"></div>
+      <div>
+        <div style="font-size:13px;color:var(--text-2);margin-bottom:6px">收款截图 <span style="color:var(--coral)">*</span></div>
+        <div id="receiptDrop" onclick="document.getElementById('receiptFile').click()"
+             ondragover="onReceiptDragOver(event)" ondragleave="onReceiptDragLeave(event)" ondrop="onReceiptDrop(event)"
+             style="border:2px dashed var(--card-border);border-radius:8px;background:var(--bg-soft);padding:10px;text-align:center;cursor:pointer;min-height:74px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px">
+          <div id="receiptDropHint" style="font-size:12px;color:var(--text-3);line-height:1.6">📎 拖拽图片到此处<br>或点击选择文件</div>
+          <img id="receiptPreview" style="display:none;max-height:56px;max-width:100%;border-radius:4px">
+          <div id="receiptFileName" style="display:none;font-size:12px;color:var(--text-2);word-break:break-all"></div>
+        </div>
+        <input id="receiptFile" type="file" accept="image/*" style="display:none" onchange="onReceiptFilePicked(this)">
+      </div>
+    </div>
+    <div id="receiptErr" style="display:none;color:var(--danger);font-size:13px;margin-bottom:10px"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-bottom:18px">
+      <button class="btn btn-ghost" onclick="closeModal()">取消</button>
+      <button class="btn btn-primary-solid" id="receiptSubmit" onclick="submitReceipt(${jsLit(orderNo)})">确认收款</button>
+    </div>
+    <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px">
+      <div style="font-size:13px;font-weight:600;color:var(--text-2)">该订单支付记录（${records.length} 条）</div>
+      <div style="font-size:11px;color:var(--text-3)">金额与本次支付日期都可直接改，改完点「保存」（补录历史截图漏填的金额 / 日期，或修正填错的日期）</div>
+    </div>
+    <div style="max-height:240px;overflow:auto;border:1px solid var(--card-border);border-radius:6px">
+      <table style="width:100%;font-size:12px;border-collapse:collapse">
+        <thead><tr style="background:var(--bg-soft)">
+          <th style="padding:6px;text-align:left">时间</th><th style="padding:6px;text-align:left">类型</th>
+          <th style="padding:6px;text-align:left">金额</th><th style="padding:6px;text-align:left">本次支付日期</th>
+          <th style="padding:6px;text-align:left">状态</th>
+          <th style="padding:6px;text-align:left">操作人</th><th style="padding:6px;text-align:left">凭证</th>
+        </tr></thead>
+        <tbody>${listHtml}</tbody>
+      </table>
+    </div>`;
+}
+
+function submitReceipt(orderNo) {
+  const amountEl = document.getElementById('receiptAmount');
+  const inEl = document.getElementById('receiptFile');
+  const btn = document.getElementById('receiptSubmit');
+  _receiptClearErr();
+  const amt = parseFloat(amountEl && amountEl.value);
+  if (!(amt > 0)) { _receiptErr('请填写大于 0 的收款金额'); return; }
+  // 拖拽与点击选择共用 receiptFileObj；兜底再读一次 input（个别浏览器 onchange 顺序不同）
+  const f = receiptFileObj || (inEl && inEl.files && inEl.files[0]);
+  if (!f) { _receiptErr('请上传收款截图（可拖拽图片到虚线框）'); return; }
+  const fd = new FormData();
+  fd.append('order_no', orderNo);
+  fd.append('amount', String(amt));
+  fd.append('files', f);
+  if (btn) { btn.disabled = true; btn.textContent = '提交中...'; }
+  fetch('/api/payment/receipt', { method: 'POST', body: fd, credentials: 'same-origin' })
+    .then(r => r.json())
+    .then(res => {
+      if (btn) { btn.disabled = false; btn.textContent = '确认收款'; }
+      if (res.error) { _receiptErr(res.error); return; }
+      closeModal();
+      loadList();
+    })
+    .catch(() => {
+      if (btn) { btn.disabled = false; btn.textContent = '确认收款'; }
+      _receiptErr('提交失败，请重试');
+    });
+}
+/* ============ 撤销认领 ============ */
+function showResetConfirm(orderNo) {
+  const body = document.getElementById('pricingBody');
+  body.dataset.prevHtml = body.innerHTML;
+  body.innerHTML = `
+    <div style="color:var(--danger);font-size:14px;margin-bottom:14px;line-height:1.6">撤销认领将<b>清零单价、清空负责人</b>，订单回到「待支付」状态。</div>
+    <div class="form-item"><label>撤销原因（必填）</label>
+      <input type="text" id="resetReason" class="form-input" placeholder="请填写撤销原因">
+    </div>
+    <div class="error-tip" id="errTip"></div>
+    <div class="text-right">
+      <button class="btn btn-ghost" onclick="restorePricingForm()">返回</button>
+      <button class="btn btn-danger" onclick="doResetPricing(${jsLit(orderNo)})">确认撤销</button>
+    </div>`;
+}
+
+function restorePricingForm() {
+  const body = document.getElementById('pricingBody');
+  if (body.dataset.prevHtml) body.innerHTML = body.dataset.prevHtml;
+}
+
+function doResetPricing(orderNo) {
+  const reason = (document.getElementById('resetReason') || {}).value || '';
+  const errTip = document.getElementById('errTip');
+  errTip.textContent = '';
+  if (!reason.trim()) { errTip.textContent = '请填写撤销原因'; return; }
+  fetch('/api/pricing/reset', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    credentials: 'same-origin',
+    body: JSON.stringify({ order_no: orderNo, reason: reason.trim() })
+  })
+  .then(r => r.json())
+  .then(res => {
+    if (res.error) { errTip.textContent = res.error; return; }
+    closeModal();
+    refreshLocal();
+  })
+  .catch(() => { errTip.textContent = '撤销失败，请稍后重试'; });
+}
+
+/* ============ 打包时间日期范围（双月历） ============ */
+const DR = {
+  open: false,
+  view: null,
+  start: null,
+  end: null,
+};
+
+function fmtDate(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+function todayStr() { return fmtDate(new Date()); }
+
+function dayClass(key) {
+  if (!DR.start) return "";
+  if (!DR.end) return key === DR.start ? " edge" : "";
+  if (key === DR.start || key === DR.end) return " edge";
+  if (key > DR.start && key < DR.end) return " in-range";
+  return "";
+}
+
+function renderMonth(el, year, month) {
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const startWeekday = new Date(year, month, 1).getDay();
+  let html = "";
+  for (let i = 0; i < startWeekday; i++) html += '<span class="dr-day out"></span>';
+  for (let d = 1; d <= daysInMonth; d++) {
+    const key = fmtDate(new Date(year, month, d));
+    const extra = dayClass(key) + (key === todayStr() ? " today" : "");
+    html += `<span class="dr-day${extra}" data-date="${key}">${d}</span>`;
+  }
+  el.innerHTML = html;
+}
+
+function renderDateRange() {
+  const y = DR.view.getFullYear();
+  const m = DR.view.getMonth();
+  document.getElementById('drMonth1').textContent = `${y}年${m + 1}月`;
+  document.getElementById('drMonth2').textContent = `${m === 11 ? y + 1 : y}年${(m + 1) % 12 + 1}月`;
+  renderMonth(document.getElementById('drDays1'), y, m);
+  renderMonth(document.getElementById('drDays2'), m === 11 ? y + 1 : y, (m + 1) % 12);
+  updateDrText();
+}
+
+function updateDrText() {
+  const el = document.getElementById('drRangeText');
+  if (!DR.start && !DR.end) { el.textContent = "请选择开始日期"; return; }
+  if (DR.start && !DR.end) { el.textContent = `已选开始：${DR.start}，请选择结束日期（再点同一天 = 当天）`; return; }
+  if (DR.start === DR.end) { el.textContent = `当天：${DR.start}`; return; }
+  el.textContent = `${DR.start} ~ ${DR.end}`;
+}
+
+function openDateRange() {
+  DR.open = true;
+  DR.start = packedFrom || null;
+  DR.end = packedTo || null;
+  const base = DR.start ? new Date(DR.start + "T00:00:00") : new Date();
+  DR.view = new Date(base.getFullYear(), base.getMonth(), 1);
+  const head = document.querySelector('.pack-head');
+  const rect = head.getBoundingClientRect();
+  const pop = document.getElementById('dateRangePop');
+  pop.style.display = "block";
+  pop.style.top = (rect.bottom + 4) + "px";
+  pop.style.left = Math.min(Math.max(8, rect.left), window.innerWidth - 520) + "px";
+  renderDateRange();
+}
+
+function closeDateRange() {
+  DR.open = false;
+  document.getElementById('dateRangePop').style.display = "none";
+}
+
+function onDrDayClick(key) {
+  DR._suppressClose = true;
+  if (!DR.start || DR.end) { DR.start = key; DR.end = null; }
+  else {
+    if (key < DR.start) { DR.end = DR.start; DR.start = key; }
+    else if (key === DR.start) { DR.end = key; }
+    else DR.end = key;
+  }
+  renderDateRange();
+}
+
+function applyDateRange() {
+  packedFrom = DR.start || "";
+  packedTo = DR.end || "";
+  updatePackLabel();
+  closeDateRange();
+  currentPage = 1;
+  loadList();
+}
+
+function clearDateRange() {
+  packedFrom = ""; packedTo = "";
+  DR.start = null; DR.end = null;
+  updatePackLabel();
+  closeDateRange();
+  currentPage = 1;
+  loadList();
+}
+
+function updatePackLabel() {
+  const el = document.getElementById('packLabel');
+  if (!packedFrom && !packedTo) { el.textContent = ""; return; }
+  el.textContent = (packedFrom && packedTo && packedFrom === packedTo)
+    ? packedFrom
+    : `${packedFrom || "最早"} ~ ${packedTo || "最晚"}`;
+}
+
+document.getElementById('drPrev').addEventListener('click', () => { DR.view = new Date(DR.view.getFullYear(), DR.view.getMonth() - 1, 1); renderDateRange(); });
+document.getElementById('drNext').addEventListener('click', () => { DR.view = new Date(DR.view.getFullYear(), DR.view.getMonth() + 1, 1); renderDateRange(); });
+document.getElementById('drDays1').addEventListener('click', (e) => { const d = e.target.closest(".dr-day"); if (d && d.dataset.date) onDrDayClick(d.dataset.date); });
+document.getElementById('drDays2').addEventListener('click', (e) => { const d = e.target.closest(".dr-day"); if (d && d.dataset.date) onDrDayClick(d.dataset.date); });
+document.getElementById('drConfirm').addEventListener('click', applyDateRange);
+document.getElementById('drClear').addEventListener('click', clearDateRange);
+document.addEventListener('click', (e) => {
+  if (DR._suppressClose) { DR._suppressClose = false; return; }
+  if (DR.open && !e.target.closest('#dateRangePop') && !e.target.closest('.pack-head')) closeDateRange();
+});
+</script>
+</body>
+</html>

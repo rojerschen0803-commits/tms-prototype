@@ -1,0 +1,13 @@
+/* OMS customer order selection only; no shared or employee selectors. */
+.oms-actual-export-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:12px 18px;padding:14px 16px;margin-bottom:18px;border:1px solid var(--line);border-radius:12px;background:#f5fafb}.oms-actual-select-all{display:inline-flex;align-items:center;gap:9px;font-size:13px;cursor:pointer}.oms-actual-select-all input[type=checkbox],#order-list .oms-actual-choice input[type=checkbox]{width:14px;height:14px;min-height:0;padding:0;margin:0;accent-color:var(--accent);cursor:pointer}.oms-actual-select-all input:disabled,#order-list .oms-actual-choice input:disabled,.oms-actual-export-toolbar button:disabled{cursor:not-allowed}#order-list .oms-actual-choice{display:flex;align-items:flex-start;flex-direction:column;gap:5px;min-width:58px}#order-list .oms-actual-choice .small{font-size:11px;white-space:nowrap}@media(max-width:600px){.oms-actual-export-toolbar{padding:12px;gap:10px 14px}.oms-actual-export-toolbar>.small:last-child{width:100%}}
+
+/* OMS exact-reference batch query; staff pages do not load this stylesheet. */
+#orders-view .tools{flex-wrap:wrap}
+.oms-batch-query-summary{padding:12px 16px;margin-bottom:16px;border:1px solid var(--line);border-radius:11px;background:#f2f8f9;font-size:13px}
+.oms-batch-query-summary>.oms-batch-query-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.oms-batch-query-summary details{margin-top:7px;font-size:12px;color:var(--muted)}
+.oms-batch-query-summary summary{cursor:pointer}
+.oms-batch-query-missing{max-height:132px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0;line-height:1.8}
+.oms-batch-query-dialog{width:min(660px,calc(100% - 32px))}
+.oms-batch-query-dialog textarea{min-height:180px;resize:vertical}
+.oms-batch-query-dialog .form-actions{justify-content:flex-end}

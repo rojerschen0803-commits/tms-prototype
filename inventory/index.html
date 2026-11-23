@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<script src="../mock-data.js"></script>
+<script src="../mock-api.js"></script>
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>虾远国际 · 库存管理</title>
+<link rel="stylesheet" href="../style.css?v=5">
+<style>
+.wrap { max-width: 100%; margin: 0 auto; padding: 20px; }
+/* 统计卡片 */
+/* v15.2.0（OMS_demo 合入）：四张卡（西葡普货 / 敏感+其他 / 特快空运 / 卡航+经济空运），窄屏 2×2、再窄单列 */
+.stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+@media (max-width: 1100px) { .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 650px) { .stat-grid { grid-template-columns: 1fr; } }
+.stat-card { border-radius: var(--radius); padding: 18px 20px 48px; border: 1px solid var(--card-border); background: var(--card); box-shadow: var(--shadow); }
+.stat-card .k { font-size: 13px; color: var(--text-2); margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+.stat-card .v { font-size: 30px; font-weight: 700; line-height: 1; font-family: var(--mono); }
+.stat-card .u { font-size: 13px; color: var(--text-3); margin-left: 4px; font-weight: 400; }
+.stat-card .sub { font-size: 12px; color: var(--text-3); margin-top: 8px; }
+.stat-card.blue { border-top: 3px solid var(--primary); }
+.stat-card.green { border-top: 3px solid var(--success); }
+.stat-card.orange { border-top: 3px solid var(--coral); }
+.stat-card.purple { border-top: 3px solid var(--purple); }
+.air-row { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 8px; }
+.air-row .ai { font-size: 13px; color: var(--text-2); }
+.air-row .ai b { font-size: 18px; color: var(--text); font-family: var(--mono); }
+/* 工具栏 */
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+.toolbar .spacer { flex: 1; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+.filters select, .filters input { padding: 7px 10px; border-radius: 8px; border: 1px solid var(--card-border); background: var(--card); color: var(--text); font-size: 13px; }
+/* 表格 */
+.table-card { border: 1px solid var(--card-border); border-radius: var(--radius); background: var(--card); overflow-x: auto; box-shadow: var(--shadow); }
+table.inv { width: max-content; min-width: 100%; border-collapse: collapse; font-size: 12.5px; }
+table.inv th, table.inv td { padding: 7px 10px; text-align: left; border-bottom: 1px solid var(--card-border); white-space: nowrap; }
+table.inv th { background: var(--bg-soft); color: var(--text-2); font-weight: 600; position: sticky; top: 0; }
+table.inv tr:hover td { background: var(--gray-soft); }
+table.inv td.addr { white-space: normal; min-width: 100px; max-width: 180px; color: var(--text-2); }
+/* v15.3.4：TMS 主号 / 分箱号 / 国家三列按列名定宽（render() 给 td 打 col-* 类；不按「第几列」—— rowspan 会让位置错开）。
+   宽度 = 常见值刚好一行：主号 14 位等宽字 + ✏️、分箱号 18 位、国家 4 个汉字；用 ch / em 跟着字体走（Mac 的等宽字更宽）。
+   更长的（PEER… 36 位占位号、5 个字的国名、偏远徽标）在格内折行，不再把整列撑宽。 */
+table.inv td.col-tms-no, table.inv td.col-box-no, table.inv td.col-country { white-space: normal; overflow-wrap: anywhere; }
+table.inv td.col-tms-no { font-family: var(--mono); width: calc(14ch + 54px); max-width: calc(14ch + 54px); }
+table.inv td.col-box-no { width: calc(18ch + 22px); max-width: calc(18ch + 22px); }
+table.inv td.col-country { width: calc(4em + 22px); max-width: calc(4em + 22px); }
+table.inv td.col-country .remote-head { white-space: nowrap; }
+.badge { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 11px; }
+.badge.normal { background: var(--primary-soft); color: var(--primary); }
+.badge.sensitive { background: var(--coral-soft); color: var(--coral); }
+.badge.tag { background: var(--warn-soft); color: var(--warn); }
+.badge.loaded { background: var(--success-soft); color: var(--success); }
+.badge.stock { background: var(--gray-soft); color: var(--gray); }
+.badge.printed { background: var(--primary-soft); color: var(--primary); }
+.badge.oversize { background: var(--coral-soft); color: var(--coral); }
+.badge.overlong { background: var(--warn-soft); color: var(--warn); }
+.badge.overweight { background: var(--primary-soft); color: var(--primary); }
+.badge.remote { background: #fff3e0; color: #e65100; border: 1px solid #ffb74d; }
+.badge.cod { background: #ede9fe; color: #6d28d9; border: 1px solid #c4b5fd; }
+.badge.unload { background: #FDECEA; color: #c62828; border: 1px solid #ef9a9a; }
+/* 属性标签可点击切换（普货↔敏感） */
+.badge.clickable { cursor: pointer; transition: filter .15s; }
+.badge.clickable:hover { filter: brightness(0.85); }
+/* 筛选胶囊组之间的分隔线 */
+.fsep { width: 1px; height: 18px; background: var(--card-border); margin: 0 2px; flex-shrink: 0; }
+.mono { font-family: var(--mono); }
+.empty { padding: 40px; text-align: center; color: var(--text-3); }
+.order-cell { display: flex; align-items: center; gap: 6px; }
+/* 组柜弹窗 */
+.preview-box { border: 1px dashed var(--card-border); border-radius: 10px; padding: 12px; max-height: 320px; overflow: auto; background: var(--bg-soft); }
+.preview-box table { width: 100%; font-size: 12.5px; border-collapse: collapse; }
+.preview-box td, .preview-box th { padding: 6px 8px; border-bottom: 1px solid var(--card-border); text-align: left; }
+.form-row { margin-bottom: 12px; }
+.form-row label { display: block; font-size: 12px; color: var(--text-2); margin-bottom: 5px; }
+.form-row input, .form-row select { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--card-border); background: var(--card); color: var(--text); font-size: 13px; }
+/* v15.0.36：编辑弹窗「收件人公司」只读（打单时现算的值，不在这里改） */
+.form-row input[readonly] { background: var(--bg-soft); color: var(--text-2); cursor: default; }
+.form-row .field-hint { font-size: 11px; color: var(--text-3); margin-top: 4px; line-height: 1.5; }
+.form-row .field-hint.warn { color: var(--warn); }
+.icon-btn { border: none; background: transparent; cursor: pointer; font-size: 13px; padding: 0 3px; opacity: 0.5; transition: opacity .15s; }
+.icon-btn:hover { opacity: 1; }
+/* 弹窗内分箱编辑表格 */
+.box-edit-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.box-edit-table th, .box-edit-table td { padding: 5px 6px; text-align: left; border-bottom: 1px solid var(--card-border); }
+.box-edit-table th { background: var(--bg-soft); color: var(--text-2); font-weight: 600; white-space: nowrap; }
+.box-edit-table input { width: 100%; padding: 5px 6px; border-radius: 6px; border: 1px solid var(--card-border); background: var(--card); color: var(--text); font-size: 12px; box-sizing: border-box; }
+.box-edit-table .box-vol { padding: 5px 0; font-weight: 600; color: var(--text-2); white-space: nowrap; }
+.box-edit-table .del-box { color: var(--danger); cursor: pointer; border: none; background: none; font-size: 15px; padding: 0 2px; line-height: 1; }
+.box-edit-table .del-box:hover { opacity: .7; }
+
+/* 代理商管理（v15.0.7 起在本页弹窗；v15.2.2 搬到侧边导航「代理商管理」/agents，本页只剩筛选栏的代理商下拉） */
+.mode-tabs { display: flex; gap: 6px; margin-bottom: 14px; }
+.warn-text { color: var(--warn); font-size: 12px; margin-top: 6px; }
+.btn-danger-solid { background: var(--danger); color: #fff; border: 1px solid var(--danger); }
+.btn-danger-solid:hover { filter: brightness(0.92); }
+.btn-danger-solid:disabled { background: var(--gray-soft); color: var(--text-3); border: 1px solid var(--card-border); cursor: not-allowed; }
+.ck-cell { text-align: center; }
+.del-summary { font-size: 14px; line-height: 1.9; }
+.del-summary b { color: var(--danger); }
+/* 批量打单：收件信息与谷歌校验不一致 → 人工逐项选（v15.0.31）。列按名字给 class，不按位置 */
+#printPreviewBox { max-height: min(62vh, 560px); }
+.ac-wrap { margin: 10px 0 14px; }
+.ac-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0 10px; }
+.ac-left { font-size: 12px; color: var(--warn); margin-left: auto; }
+.ac-left.done { color: var(--success); }
+.ac-order { border: 1px solid var(--card-border); border-radius: 8px; background: var(--card); padding: 8px 10px; margin-bottom: 10px; }
+.ac-order.done { border-color: var(--success); }
+.ac-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 12.5px; }
+.ac-who { color: var(--text-2); }
+.ac-state { font-size: 11px; line-height: 1.6; padding: 0 7px; border-radius: 9px; background: var(--warn-soft); color: var(--warn); white-space: nowrap; }
+.ac-order.done .ac-state { background: var(--success-soft); color: var(--success); }
+.ac-order.stuck .ac-state { background: var(--danger-soft); color: var(--danger); }
+.ac-picks { margin-left: auto; display: flex; gap: 6px; }
+.ac-geo { font-size: 11.5px; color: var(--text-3); margin: 4px 0 6px; overflow-wrap: anywhere; }
+.preview-box table.ac-table { table-layout: fixed; }
+.ac-table th.col-field { width: 76px; }
+.ac-table td label { display: flex; align-items: flex-start; gap: 6px; cursor: pointer; overflow-wrap: anywhere; }
+.ac-table td label input { margin-top: 2px; flex: none; }
+.ac-table td label.off { cursor: not-allowed; opacity: .55; }
+.ac-table tr.ac-same td { color: var(--text-3); }
+.ac-table tr.ac-diff td.col-field { color: var(--warn); font-weight: 600; }
+.ac-table .ac-ok { font-size: 11px; color: var(--success); margin-left: 4px; white-space: nowrap; }
+.ac-table .ac-empty { color: var(--text-3); }
+.ac-table .ac-why { display: block; font-size: 11px; color: var(--danger); }
+.ac-note { font-size: 11.5px; color: var(--text-3); margin-top: 4px; overflow-wrap: anywhere; }
+/* 加载提示（预览校验 / 预览匹配） */
+.loading-tip { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-2); }
+.spinner { width: 15px; height: 15px; border: 2px solid var(--card-border); border-top-color: var(--primary); border-radius: 50%; animation: spin 0.8s linear infinite; display: inline-block; flex-shrink: 0; }
+@keyframes spin { to { transform: rotate(360deg); } }
+/* 日期范围筛选：可点击表头 + 弹层 */
+th.date-col-head { cursor: pointer; user-select: none; }
+th.date-col-head:hover { color: var(--primary); }
+.date-range-label { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 500; padding: 2px 6px; border-radius: 5px; background: var(--primary-soft); color: var(--primary); vertical-align: middle; }
+.date-range-label.empty { display: none; }
+.date-range-label .x { cursor: pointer; margin-left: 3px; opacity: .7; }
+.date-range-label .x:hover { opacity: 1; }
+/* v15.3.20：状态列表头按「所属仓库」筛选（样式照日期列那套来，保持一个页面一种观感） */
+th.wh-col-head { cursor: pointer; user-select: none; }
+th.wh-col-head:hover { color: var(--primary); }
+.wh-filter-label { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 500; padding: 2px 6px; border-radius: 5px; background: var(--primary-soft); color: var(--primary); vertical-align: middle; }
+.wh-filter-label.empty { display: none; }
+.wh-filter-label .x { cursor: pointer; margin-left: 3px; opacity: .7; }
+.wh-filter-label .x:hover { opacity: 1; }
+.wh-pop { position: fixed; z-index: 9999; background: var(--card); border: 1px solid var(--card-border); border-radius: 10px; box-shadow: var(--shadow); padding: 8px; min-width: 150px; }
+.wh-pop-title { font-size: 11px; color: var(--text-3); padding: 2px 8px 6px; }
+.wh-opt { display: block; width: 100%; text-align: left; padding: 6px 10px; border: 0; background: transparent; color: var(--text); font-size: 13px; border-radius: 6px; cursor: pointer; }
+.wh-opt:hover { background: var(--gray-soft); }
+.wh-opt.active { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+.daterange-pop { position: fixed; z-index: 9999; background: var(--card); border: 1px solid var(--card-border); border-radius: 12px; box-shadow: var(--shadow); padding: 14px; min-width: 500px; }
+.dr-body { display: flex; gap: 18px; }
+.dr-cal { flex: 1; }
+.dr-cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.dr-cal-head .dr-month { font-size: 13px; font-weight: 600; }
+.dr-nav { width: 26px; height: 26px; border: 1px solid var(--card-border); background: transparent; color: var(--text-2); border-radius: 6px; cursor: pointer; font-size: 15px; line-height: 1; }
+.dr-nav:hover { color: var(--primary); border-color: var(--primary); }
+.dr-week { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-size: 11px; color: var(--text-3); margin-bottom: 4px; }
+.dr-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.dr-day { height: 30px; display: flex; align-items: center; justify-content: center; font-size: 12.5px; border-radius: 6px; cursor: pointer; color: var(--text); }
+.dr-day:hover { background: var(--gray-soft); }
+.dr-day.out { color: var(--text-3); cursor: default; background: transparent; }
+.dr-day.in-range { background: var(--primary-soft); border-radius: 0; }
+.dr-day.edge { background: var(--primary); color: #fff; border-radius: 6px; }
+.dr-day.today { outline: 1px solid var(--primary); }
+.dr-foot { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--card-border); }
+.dr-range-text { flex: 1; font-size: 12px; color: var(--text-2); }
+/* 统计卡片组柜按钮 */
+.stat-card { position: relative; }
+.stat-group-btn { position: absolute; right: 12px; bottom: 10px; }
+/* 悬浮组柜单
+   v15.0.29：加宽到 440px、高度跟着视口走，底部表单改成带标签的竖排。原来 .gp-foot 是一行不换行的 flex，
+   柜号 / 类型 / 客户ID / 年月日 / 提交按钮全挤在一行：年份框被压到 22px 宽，年月日和「组柜出库」按钮
+   被挤出面板右边，要在面板里横向滚动才找得到。
+   v15.0.30：改成在屏幕正中打开（inset 0 + margin auto，宽高都是定值才居中得了），加宽到 640px、
+   高 720px（视口矮就取视口高减 48px）；订单列表吃掉剩下的高度，表单两列排。
+   表头照样能拖开 —— 拖过之后改用 left/top（.gp-dragged），关掉再打开回到正中。 */
+.group-panel { position: fixed; z-index: 9998; inset: 0; margin: auto; width: 640px; max-width: calc(100vw - 32px); height: min(720px, calc(100vh - 48px)); display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--card-border); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; }
+.group-panel.gp-dragged { inset: auto; margin: 0; }
+.gp-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: var(--bg-soft); cursor: move; border-bottom: 1px solid var(--card-border); user-select: none; }
+.gp-title { font-size: 14px; font-weight: 600; }
+.gp-close { cursor: pointer; font-size: 20px; color: var(--text-3); border: none; background: none; line-height: 1; }
+.gp-close:hover { color: var(--danger); }
+.gp-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 12px 14px; overflow-y: auto; }
+.gp-stats { display: flex; gap: 8px; margin-bottom: 10px; flex-shrink: 0; }
+.gp-stat { flex: 1; text-align: center; padding: 8px 4px; border-radius: 8px; background: var(--gray-soft); }
+.gp-stat .n { font-size: 18px; font-weight: 700; font-family: var(--mono); line-height: 1.2; }
+.gp-stat .l { font-size: 11px; color: var(--text-3); margin-top: 3px; }
+.gp-add { display: flex; gap: 6px; margin-bottom: 10px; align-items: flex-start; flex-shrink: 0; }
+.gp-add textarea { flex: 1; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--card-border); background: var(--card); color: var(--text); font-size: 12px; resize: vertical; min-height: 30px; }
+/* 订单列表是面板里唯一会伸缩的一块：撑满表单上面剩下的高度；视口矮时先缩它（至少留三行），表单和提交按钮始终看得见 */
+.gp-list { flex: 1 1 auto; min-height: 112px; overflow-y: auto; border: 1px solid var(--card-border); border-radius: 8px; }
+.gp-row { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-bottom: 1px solid var(--card-border); font-size: 12.5px; }
+.gp-row:last-child { border-bottom: none; }
+.gp-row .ono { font-family: var(--mono); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-row .boxes { color: var(--text-2); white-space: nowrap; }
+.gp-row .route { color: var(--text-2); white-space: nowrap; }
+.gp-row .del { cursor: pointer; color: var(--danger); border: none; background: none; font-size: 15px; padding: 0 2px; line-height: 1; }
+.gp-row .del:hover { opacity: .7; }
+.gp-foot { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 18px; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--card-border); flex-shrink: 0; }
+.gp-foot > .gp-wide, .gp-foot > #gpConfirm { grid-column: 1 / -1; }
+@media (max-width: 560px) { .gp-foot { grid-template-columns: minmax(0, 1fr); } }
+.gp-field { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.gp-field > label { flex: 0 0 64px; font-size: 12px; color: var(--text-2); white-space: nowrap; }
+.gp-field input, .gp-field select { flex: 1 1 0; min-width: 0; height: 34px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--card-border); background: var(--card); color: var(--text); font-size: 13px; }
+.gp-field input[type=file] { height: auto; padding: 5px 8px; font-size: 12px; }
+.gp-date { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 6px; }
+.gp-date select { flex: 1.5 1 0; }
+.gp-date span, .gp-hint { flex: 0 0 auto; font-size: 12px; color: var(--text-3); }
+.gp-file { flex: 1 1 0; min-width: 0; }
+.gp-file input[type=file] { width: 100%; }
+#gpConfirm { justify-content: center; padding-top: 9px; padding-bottom: 9px; }
+.gp-empty { padding: 16px; text-align: center; color: var(--text-3); font-size: 12px; }
+/* v15.2.0：按代理商筛选实物库存（下拉，与胶囊同一行） */
+.inventory-agent-filter{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--text-2)}
+/* v15.3.15 导入开关：跟在「导入 Excel」后面同一行，不抢按钮的位置 */
+.imp-opt { display:inline-flex; align-items:center; gap:4px; font-size:12px;
+           color:var(--text-2); white-space:nowrap; cursor:pointer; user-select:none; }
+.imp-opt input { margin:0; cursor:pointer; }
+</style>
+<link rel="stylesheet" href="../tms-shell.css?v=20261102">
+<script src="../tms-shell.js?v=2026110401" defer></script>
+</head>
+<body class="tms-shell">
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-text">
+        <div class="brand-sub">库存管理</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span id="topUser" style="font-size:12px;color:var(--text-3);margin-right:8px"></span>
+      <button class="btn btn-ghost" id="btnLogout" style="font-size:12px;margin-right:6px">🚪 退出</button>
+      <button class="btn btn-ghost" id="themeToggle">🌙</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- 统计卡片（v15.2.0 四类：西葡普货 / 敏感+其他 / 特快空运 / 卡航+经济空运；全局实物库存，不含同行待到货预报） -->
+    <div class="stat-grid">
+      <div class="stat-card blue">
+        <div class="k">🇪🇸🇵🇹 西葡普货 · 总体积</div>
+        <div class="v" id="statEsPt">0<span class="u">m³</span></div>
+        <div class="sub">收货国为西班牙/葡萄牙的普货线路</div>
+        <button class="btn btn-primary btn-sm stat-group-btn" data-category="es_pt">🚚 组柜出库</button>
+      </div>
+      <div class="stat-card green">
+        <div class="k">🌍 敏感 + 其他普货 · 总体积</div>
+        <div class="v" id="statOther">0<span class="u">m³</span></div>
+        <div class="sub">所有敏感线路 + 非西葡国家普货</div>
+        <button class="btn btn-primary btn-sm stat-group-btn" data-category="other">🚚 组柜出库</button>
+      </div>
+      <div class="stat-card orange">
+        <div class="k">✈️ 特快空运 · 总体积</div>
+        <div class="v" id="statAirTotal">0<span class="u">m³</span></div>
+        <div class="air-row">
+          <span class="ai">普货 <b id="statAirNormal">0</b></span>
+          <span class="ai">敏感 <b id="statAirSens">0</b></span>
+        </div>
+        <button class="btn btn-primary btn-sm stat-group-btn" data-category="air">🚚 组柜出库</button>
+      </div>
+      <div class="stat-card purple">
+        <div class="k">🚚 卡航 + 经济空运 · 总体积</div>
+        <div class="v" id="statTruckEconomy">0<span class="u">m³</span></div>
+        <div class="sub">卡航线路 + 经济空运线路</div>
+        <button class="btn btn-primary btn-sm stat-group-btn" data-category="truck_economy">🚚 组柜出库</button>
+      </div>
+    </div>
+
+    <!-- 工具栏 -->
+    <div class="toolbar">
+      <button class="btn btn-primary" id="btnImport">📥 导入 Excel</button>
+      <!-- v15.3.18：人工导入不再提供两个开关；导入即按表覆盖并直接进入库存列表（已打单箱除外）。 -->
+      <span class="imp-opt muted" title="导完直接进入库存列表；表内收件人 / 地址 / 箱规 / 重量按表覆盖；已打单的箱不动">导入即入库，表内资料按表覆盖</span>
+      <!-- v15.0.2：手动触发海鸥同步。原来只有每天 17:30 的后台线程会跑，
+           界面上**没有任何入口**（路由 POST /api/inventory/haiyou-sync 一直在，
+           但浏览器里调不到）—— 刚上线时想立刻同步一次只能登服务器 curl。
+           仅 admin 可用（路由是 @admin_required），非 admin 点了会收到明确提示。 -->
+      <button class="btn btn-ghost" id="btnHaiouSync" title="立刻从海鸥拉取「待发货」订单到库存（增量去重）；平时每天 17:30 自动跑一次">🔄 同步海鸥</button>
+      <button class="btn btn-coral" id="btnLoad">🚚 组柜出库</button>
+      <button class="btn btn-ghost" id="btnAddToGroup">➕ 加入组柜单</button>
+      <button class="btn btn-primary" id="btnBatchPrint" disabled>🖨️ 批量打单</button>
+      <button class="btn btn-ghost" id="btnBatchWarehouse" disabled>🏬 批量设仓</button>
+      <button class="btn btn-ghost" id="btnExport">📤 导出</button>
+      <button class="btn btn-ghost" id="btnSelectAll">☑ 全选</button>
+      <button class="btn btn-ghost" id="btnCopyOrders" disabled>📋 复制</button>
+      <button class="btn btn-danger-solid" id="btnBatchDel" disabled>🗑️ 批量删除</button>
+      <span id="stockMeta" style="font-size:12px;color:var(--text-3)"></span>
+      <div class="spacer"></div>
+      <button class="btn btn-ghost btn-sm" id="btnRefresh">🔄 刷新</button>
+    </div>
+
+    <!-- 筛选 -->
+    <div class="filters">
+      <div id="filterChips" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;flex:1 1 100%"></div>
+      <label class="inventory-agent-filter">代理商 <select id="inventoryAgentFilter" aria-label="按代理商筛选实物库存"><option value="">全部代理商</option></select></label>
+      <button class="btn btn-primary btn-sm" id="btnOpenSearch">🔍 多项精确搜索</button>
+      <div id="activeSearchTags" style="display:flex;gap:6px;align-items:center;margin-left:8px;flex-wrap:wrap"></div>
+    </div>
+
+    <!-- 动态统计（随筛选/搜索实时变化） -->
+    <div class="dyn-stats" style="display:flex;gap:28px;align-items:center;padding:10px 16px;margin-bottom:14px;border:1px solid var(--card-border);border-radius:var(--radius);background:var(--card);flex-wrap:wrap;">
+      <span style="font-size:13px;color:var(--text-2)">📦 件数 <b style="font-size:16px;color:var(--text);font-family:var(--mono)" id="statBoxes">0</b></span>
+      <span style="font-size:13px;color:var(--text-2)">⚖️ 毛重 <b style="font-size:16px;color:var(--text);font-family:var(--mono)" id="statWeight">0</b> kg</span>
+      <span style="font-size:13px;color:var(--text-2)">📐 体积 <b style="font-size:16px;color:var(--text);font-family:var(--mono)" id="statVolume">0</b> m³</span>
+    </div>
+
+    <!-- 表格 -->
+    <div class="table-card">
+      <table class="inv">
+        <thead>
+          <tr>
+            <th style="width:36px;text-align:center" title="勾选整单（订单号）">整单</th>
+            <!-- v15.3.20 修复：分箱勾选列的表头原来排在「TMS 主号」前面，而 render() 的 <td>
+                 顺序是「主号 → 分箱勾选 → 分箱号」—— 表头比表体早一列，于是「TMS 主号」表头
+                 底下显示的是 checkbox、主号跑到了空表头下面。勾选框本来就属于分箱号这一列，
+                 把表头挪到它前面并标上「分箱」。列数不变（仍 14 列）。 -->
+            <th class="col-tms-no">TMS 主号</th>
+            <th style="width:36px;text-align:center" title="勾选单个分箱（可批量打单 / 删除 / 复制 / 指定仓库）">分箱</th>
+            <th class="col-box-no">分箱号</th><th>客户ID</th>
+            <th class="date-col-head" id="batchDateHead" title="按入库日期范围筛选">入库日期 📅 <span class="date-range-label empty" id="batchDateLabel"></span></th>
+            <th class="date-col-head" id="payDateHead" title="按支付时间范围筛选">支付时间 📅 <span class="date-range-label empty" id="payDateLabel"></span></th>
+            <th>重量(KG)</th>
+            <th>长×宽×高(CM)</th><th>体积(m³)</th><th>线路名称</th>
+            <th class="col-country">国家</th><th>仓库备注</th>
+            <!-- v15.3.20：状态格里本来就印着所属仓库徽标（青田仓 / 新疆仓 / 深圳仓），
+                 这里点表头就按它筛（与徽标同一份判定，服务端 warehouses._resolve）。 -->
+            <th class="wh-col-head" id="stockWhHead" title="按所属仓库筛选（青田仓 / 新疆仓 / 深圳仓 / 未判定）">状态 🏬 <span class="wh-filter-label empty" id="stockWhLabel"></span></th>
+          </tr>
+        </thead>
+        <tbody id="tbody">
+          <tr><td colspan="14" class="empty">加载中...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+</div>
+
+<!-- 组柜弹窗 -->
+<div class="modal-mask" id="loadMask" style="display:none">
+  <div class="modal wide" style="max-width:820px">
+    <div class="modal-head">
+      <h3>🚚 组柜出库</h3>
+      <button class="modal-close" id="loadClose">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <label>输入 XY 订单号（支持换行 / 逗号 / 空格分隔）</label>
+        <textarea id="loadOrders" rows="3" placeholder="例如：XY12853007224, XY12853007227&#10;XY12853007208"></textarea>
+      </div>
+      <div style="display:flex;gap:8px;margin-bottom:12px;align-items:center">
+        <button class="btn btn-primary btn-sm" id="btnPreview">🔍 预览匹配</button>
+        <div class="loading-tip" id="loadPreviewLoading" style="display:none">
+          <span class="spinner"></span><span id="loadPreviewLoadingText">正在匹配订单，请稍候…</span>
+        </div>
+      </div>
+      <div class="preview-box" id="previewBox" style="display:none"></div>
+
+      <div class="mode-tabs" style="margin-top:16px">
+        <button class="chip active" id="modeNew" data-mode="new">新建柜</button>
+        <button class="chip" id="modeAppend" data-mode="append">追加已有柜</button>
+      </div>
+      <div id="modeNewPanel">
+        <div class="form-row">
+          <label>柜号</label>
+          <input id="newContainerNo" type="text" placeholder="如 ECMU1234567">
+        </div>
+        <div style="display:flex;gap:12px">
+          <div class="form-row" style="flex:1">
+            <label>属性</label>
+            <select id="newAttr"><option value="普">普货</option><option value="敏">敏感</option></select>
+          </div>
+          <div class="form-row" style="flex:1">
+            <label>运输方式</label>
+            <select id="newTransport">
+              <option value="sea">海运</option><option value="rail">铁路</option>
+              <option value="air">空运</option><option value="truck">卡航</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:flex;gap:12px">
+          <div class="form-row" style="flex:1">
+            <label>柜子类型 *</label>
+            <select id="newContainerType">
+              <option value="拼柜">拼柜</option>
+              <option value="整柜">整柜</option>
+            </select>
+          </div>
+          <div class="form-row" style="flex:1">
+            <label>客户ID（整柜必填）</label>
+            <input id="newCustomerId" type="text" placeholder="整柜时填写客户ID号">
+          </div>
+        </div>
+        <div class="form-row" id="packingFileRow" style="display:none;">
+          <label>整柜装箱单 *（Excel / PDF）</label>
+          <input type="file" id="packingFileInput" accept=".xlsx,.xls,.pdf">
+          <div style="font-size:12px;color:var(--text-3);margin-top:4px;">整柜必须上传装箱单，拼柜无需上传</div>
+        </div>
+        <div style="display:flex;gap:12px">
+          <div class="form-row" style="flex:1">
+            <label>出库年份 *</label>
+            <select id="newYear"></select>
+          </div>
+          <div class="form-row" style="flex:1">
+            <label>出库月份 *</label>
+            <input id="newMonth" type="number" min="1" max="12" placeholder="如 8">
+          </div>
+          <div class="form-row" style="flex:1">
+            <label>出库日期 *</label>
+            <input id="newDay" type="number" min="1" max="31" placeholder="如 17">
+          </div>
+        </div>
+      </div>
+      <div id="modeAppendPanel" style="display:none">
+        <div class="form-row">
+          <label>选择已有柜</label>
+          <select id="appendContainerSel"><option value="">加载中...</option></select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" id="loadCancel">取消</button>
+      <button class="btn btn-coral-solid" id="btnConfirmLoad">确认组柜</button>
+    </div>
+  </div>
+</div>
+
+<!-- 批量打单弹窗 -->
+<div class="modal-mask" id="printMask" style="display:none">
+  <div class="modal wide" style="max-width:820px">
+    <div class="modal-head">
+      <h3>🖨️ 批量打单</h3>
+      <button class="modal-close" id="printClose">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <label>已勾选的订单（按整票出单）</label>
+        <div class="preview-box" id="printOrderList" style="max-height:100px"></div>
+      </div>
+      <div style="display:flex;gap:8px;margin-bottom:12px;align-items:center">
+        <button class="btn btn-primary btn-sm" id="btnPreviewPrint">🔍 预览校验</button>
+        <div class="loading-tip" id="printLoading" style="display:none">
+          <span class="spinner"></span><span id="printLoadingText">正在校验订单数据，请稍候…</span>
+        </div>
+      </div>
+      <div class="preview-box" id="printPreviewBox" style="display:none"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" id="printCancel">取消</button>
+      <button class="btn btn-primary" id="btnConfirmPrint" disabled>确认打单</button>
+    </div>
+  </div>
+</div>
+
+<!-- 整票批量指定仓库（F51，三仓：青田仓 / 新疆仓 / 深圳仓） -->
+<div class="modal-mask" id="warehouseMask" style="display:none">
+  <div class="modal" style="max-width:460px">
+    <div class="modal-head">
+      <h3>🏬 批量指定仓库</h3>
+      <button class="modal-close" id="warehouseClose">×</button>
+    </div>
+    <div class="modal-body">
+      <p id="warehouseSummary"></p>
+      <div class="form-row">
+        <label for="stockWarehouse">所在仓库</label>
+        <select id="stockWarehouse">
+          <option value="">请选择仓库</option>
+          <option value="青田仓">青田仓</option>
+          <option value="新疆仓">新疆仓</option>
+          <option value="深圳仓">深圳仓</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" id="warehouseCancel">取消</button>
+      <button class="btn btn-primary" id="btnConfirmWarehouse" disabled>确认指定</button>
+    </div>
+  </div>
+</div>
+
+<!-- 批量删除确认弹窗 -->
+<div class="modal-mask" id="delMask" style="display:none">
+  <div class="modal" style="max-width:460px">
+    <div class="modal-head">
+      <h3>🗑️ 批量删除</h3>
+      <button class="modal-close" id="delClose">×</button>
+    </div>
+    <div class="modal-body">
+      <div style="color:var(--danger);font-weight:600;margin-bottom:10px">⚠️ 确定要删除吗？此操作不可恢复！</div>
+      <div class="del-summary" id="delSummary"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" id="delCancel">取消</button>
+      <button class="btn btn-danger-solid" id="btnConfirmDel">确认删除</button>
+    </div>
+  </div>
+</div>
+
+<!-- 编辑订单信息弹窗 -->
+<div class="modal-mask" id="editMask" style="display:none">
+  <div class="modal" style="max-width:860px">
+    <div class="modal-head">
+      <h3 id="editTitle">✏️ 编辑订单信息</h3>
+      <button class="modal-close" id="editClose">×</button>
+    </div>
+    <div class="modal-body">
+      <!-- 整单字段 -->
+      <div id="orderFields" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div class="form-row"><label>订单号</label><input id="fOrderNo" type="text"></div>
+        <div class="form-row"><label>客户ID</label><input id="fCustomerId" type="text"></div>
+        <div class="form-row"><label>支付时间</label><input id="fPaymentTime" type="text" placeholder="2026-08-12 12:00:00"></div>
+        <div class="form-row"><label>收货人</label><input id="fRecipient" type="text"></div>
+        <div class="form-row" style="grid-column:1/-1;"><label>收件人公司（只读 · 打单时写进草稿的值）</label>
+          <input id="fCompany" type="text" readonly tabindex="-1" placeholder="（空）">
+          <div class="field-hint" id="fCompanyHint"></div>
+        </div>
+        <div class="form-row"><label>收货国家</label><input id="fCountry" type="text"></div>
+        <div class="form-row"><label>邮编</label><input id="fPostcode" type="text"></div>
+        <div class="form-row" style="grid-column:1/-1;"><label>收货地址</label><input id="fAddress" type="text"></div>
+        <div class="form-row" style="grid-column:1/-1;"><label>详细地址2</label><input id="fAddressSecond" type="text" placeholder="纬度,经度（如 40.7128,-74.0060）"></div>
+        <div class="form-row"><label>线路名称</label><input id="fRouteName" type="text"></div>
+        <div class="form-row"><label>线路类型</label>
+          <select id="fRouteType">
+            <option value="sea">海运</option><option value="rail">铁路</option>
+            <option value="air">空运</option><option value="truck">卡航</option>
+          </select>
+        </div>
+        <div class="form-row"><label>属性</label>
+          <select id="fAttr"><option value="普货">普货</option><option value="敏感">敏感</option></select>
+        </div>
+        <div class="form-row" style="grid-column:1/-1;"><label>仓库备注</label><input id="fRemark" type="text"></div>
+      </div>
+      <!-- 分箱明细 -->
+      <hr style="border:none;border-top:1px solid var(--card-border);margin:16px 0;">
+      <div id="boxListArea">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <label style="font-size:13px;font-weight:600;">分箱明细</label>
+          <button class="btn btn-ghost btn-sm" id="btnAddBoxRow">➕ 新增分箱</button>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="box-edit-table">
+            <thead>
+              <tr>
+                <th style="min-width:130px;">箱号</th>
+                <th style="min-width:70px;">重量(KG)</th>
+                <th style="min-width:60px;">长(CM)</th>
+                <th style="min-width:60px;">宽(CM)</th>
+                <th style="min-width:60px;">高(CM)</th>
+                <th style="min-width:70px;">体积(m³)</th>
+                <th style="width:40px;"></th>
+              </tr>
+            </thead>
+            <tbody id="editBoxTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" id="editCancel">取消</button>
+      <button class="btn btn-primary" id="btnSaveEdit">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 多项精确搜索弹窗 -->
+<div class="modal-mask" id="searchMask" style="display:none">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-head">
+      <h3>📋 多项精确搜索</h3>
+      <button class="modal-close" id="searchClose">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <label>搜索类型</label>
+        <select id="searchType">
+          <option value="order_nos">订单号</option>
+          <option value="recipient">收货人</option>
+          <option value="country">国家</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label style="font-size:12px;color:var(--text-3)">输入多个值，支持换行、逗号、空格分隔 · 支持部分匹配（输 WD 可搜到含 WD 的订单）</label>
+        <textarea id="searchInput" rows="6" placeholder="例如：XY12853007224, XY12853007227&#10;XY12853007208（也可只输部分，如 WD）"></textarea>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" id="searchCancel">取消</button>
+      <button class="btn btn-primary" id="btnDoSearch">🔍 搜索</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="fileInput" accept=".xlsx,.xls" style="display:none">
+<div id="toast"></div>
+
+<!-- 所属仓库筛选弹层（v15.3.20，点「状态」表头弹出；选项与状态格里的徽标是同一批仓库） -->
+<div class="wh-pop" id="stockWhPop" style="display:none">
+  <div class="wh-pop-title">按所属仓库筛选</div>
+  <button class="wh-opt" data-wh="">全部</button>
+  <button class="wh-opt" data-wh="青田仓">青田仓</button>
+  <button class="wh-opt" data-wh="新疆仓">新疆仓</button>
+  <button class="wh-opt" data-wh="深圳仓">深圳仓</button>
+  <button class="wh-opt" data-wh="none">未判定</button>
+</div>
+
+<!-- 日期范围选择器弹层（点表头弹出，双月历，只精确到年月日） -->
+<div class="daterange-pop" id="dateRangePop" style="display:none">
+  <div class="dr-body">
+    <div class="dr-cal">
+      <div class="dr-cal-head">
+        <button class="dr-nav" id="drPrev" title="上一月">‹</button>
+        <span class="dr-month" id="drMonth1"></span>
+        <span style="width:26px"></span>
+      </div>
+      <div class="dr-week"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
+      <div class="dr-days" id="drDays1"></div>
+    </div>
+    <div class="dr-cal">
+      <div class="dr-cal-head">
+        <span style="width:26px"></span>
+        <span class="dr-month" id="drMonth2"></span>
+        <button class="dr-nav" id="drNext" title="下一月">›</button>
+      </div>
+      <div class="dr-week"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
+      <div class="dr-days" id="drDays2"></div>
+    </div>
+  </div>
+  <div class="dr-foot">
+    <button class="btn btn-ghost btn-sm" id="drClear">清空</button>
+    <span class="dr-range-text" id="drRangeText">请选择开始日期</span>
+    <button class="btn btn-primary btn-sm" id="drConfirm">确定</button>
+  </div>
+</div>
+
+<!-- 悬浮组柜单（可拖动） -->
+<div class="group-panel" id="groupPanel" style="display:none">
+  <div class="gp-head" id="gpHead">
+    <span class="gp-title" id="gpTitle">🚚 组柜单</span>
+    <button class="gp-close" id="gpClose" title="关闭">×</button>
+  </div>
+  <div class="gp-body">
+    <div class="gp-stats">
+      <div class="gp-stat"><div class="n" id="gpOversize">0</div><div class="l">超大件(箱)</div></div>
+      <div class="gp-stat"><div class="n" id="gpNormal">0</div><div class="l">非超大件(散箱)</div></div>
+      <div class="gp-stat"><div class="n" id="gpVolume">0</div><div class="l">总立方数(m³)</div></div>
+    </div>
+    <div class="gp-add">
+      <textarea id="gpPaste" rows="2" placeholder="粘贴订单号，可多个（换行/逗号/空格分隔）"></textarea>
+      <button class="btn btn-ghost btn-sm" id="gpAddPaste">➕ 添加</button>
+    </div>
+    <div class="gp-list" id="gpList"></div>
+    <!-- v15.0.29：每个字段带标签（原来全挤在一行里，年月日和提交按钮被挤出面板）。
+         「属性」是 15.0.29 新加的：组柜出库接口要求 attr（普/敏），这里原来根本不传，年份补上之后照样被拒。
+         v15.0.30：两列排 —— 柜号 | 柜子类型、属性 | 客户ID；装箱单、出库日期、提交按钮各占一整行。 -->
+    <div class="gp-foot">
+      <div class="gp-field">
+        <label for="gpContainerNo">柜号 *</label>
+        <input id="gpContainerNo" type="text" placeholder="如 ECMU1234567">
+      </div>
+      <div class="gp-field">
+        <label for="gpContainerType">柜子类型 *</label>
+        <select id="gpContainerType">
+          <option value="拼柜">拼柜</option>
+          <option value="整柜">整柜</option>
+        </select>
+      </div>
+      <div class="gp-field">
+        <label for="gpAttr">属性 *</label>
+        <select id="gpAttr" title="按组柜单里订单的多数预选（平票取普货），可以改">
+          <option value="普">普货</option>
+          <option value="敏">敏感</option>
+        </select>
+      </div>
+      <div class="gp-field">
+        <label for="gpCustomerId">客户ID</label>
+        <input id="gpCustomerId" type="text" placeholder="整柜必填">
+      </div>
+      <div class="gp-field gp-wide" id="gpPackingRow" style="display:none">
+        <label for="gpPackingFile">装箱单 *</label>
+        <div class="gp-file">
+          <input type="file" id="gpPackingFile" accept=".xlsx,.xls,.pdf">
+          <div class="gp-hint">整柜必须上传装箱单（Excel / PDF）</div>
+        </div>
+      </div>
+      <div class="gp-field gp-wide">
+        <label for="gpYear">出库日期 *</label>
+        <div class="gp-date">
+          <select id="gpYear"></select><span>年</span>
+          <input id="gpMonth" type="number" min="1" max="12" placeholder="如 8"><span>月</span>
+          <input id="gpDay" type="number" min="1" max="31" placeholder="如 17"><span>日</span>
+        </div>
+      </div>
+      <button class="btn btn-coral btn-sm" id="gpConfirm">🚚 组柜出库</button>
+    </div>
+  </div>
+</div>
+<!-- v15.0.2：加上缓存串。改了 app.js 之后**必须**改这里的版本号 ——
+     否则浏览器继续用旧文件，新加的「同步海鸥」按钮点了没反应，
+     看起来就像"上线了却没效果"（ship123 页为此早就有同一条注释）。 -->
+<!-- 代理商管理弹窗（v15.0.7 ~ v15.2.1 在本页）已搬到「代理商管理」页（/agents，v15.2.2）：
+     代理商资料、账单资料与同行公司 / 账号一起管；本页只保留筛选栏的「代理商」下拉（/api/agents）。 -->
+
+<script src="../inventory/app.js?v=20261110"></script>
+</body>
+</html>

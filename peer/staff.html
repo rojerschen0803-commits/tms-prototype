@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+<meta charset="utf-8" />
+<script src="../mock-data.js"></script>
+<script src="../mock-api.js"></script>
+
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>虾远国际 · 同行预报与集包</title>
+    <link rel="stylesheet" href="../peer/peer.css?v=compact-20261104" />
+    <link rel="stylesheet" href="../peer/picker.css" />
+    <link
+      rel="stylesheet"
+      href="../peer/haiou-batch.css?v=batch-inbound-20261101"
+    />
+    <link rel="stylesheet" href="../peer/workspace.css?v=customer-20261030-2" />
+    <link rel="stylesheet" href="../tms-shell.css?v=20261101" />
+    <script src="../tms-shell.js?v=2026110401" defer></script>
+    <script src="../peer/common.js?v=pieces-optional-20261103" defer></script>
+    <script src="../peer/haiou-batch.js?v=batch-inbound-20261101" defer></script>
+    <script src="../peer/staff.js?v=bind-modal-20261106" defer></script>
+    <script src="../peer/picker.js?v=server-pages-20261101" defer></script>
+  </head>
+  <body class="tms-shell">
+    <header class="site-header staff-tms-header">
+      <a class="brand" href="../peer/staff"
+        ><img src="../peer/assets/xiayuan-logo.png" alt="虾远国际" />
+        <div class="brand-wordmark">
+          <strong>虾远国际</strong><small>XIAYUAN INTERNATIONAL</small>
+        </div>
+        <span>员工工作台</span></a
+      >
+      <div class="staff-header-links">
+        <a class="staff-client-entry" id="staff-client-entry" href="/peer"
+          >客户 OMS 入口 ↗</a
+        ><a id="staff-operator-logout" href="/login" hidden>退出</a>
+      </div>
+    </header>
+    <main>
+      <div id="staff-boot" class="loading" role="status">正在验证员工身份…</div>
+      <section id="staff-workspace" class="workspace" hidden>
+        <div class="page-heading">
+          <div>
+            <div class="eyebrow">PARTNER OPERATIONS</div>
+            <h1>同行预报与集包</h1>
+            <p class="muted" id="staff-identity"></p>
+          </div>
+        </div>
+        <div class="bind-actions" style="display:flex;gap:10px;flex-wrap:wrap;margin:0 0 18px;">
+          <button type="button" class="button secondary" id="btn-manual-bind">手动绑定／历史补单</button>
+          <button type="button" class="button secondary" id="btn-batch-bind">Excel 批量绑定海鸥主单</button>
+        </div>
+        <div id="staff-message" class="message" role="status" hidden></div>
+        <section id="staff-orders-view" class="card operations-workspace">
+          <div class="workspace-toolbar">
+            <label class="field"
+              ><span>同行公司</span
+              ><select
+                id="workspace-company"
+                aria-label="工作区同行公司"
+                disabled
+              >
+                <option value="">全部公司</option>
+              </select></label
+            >
+            <label class="field workspace-search"
+              ><span>搜索预报或主单</span
+              ><input
+                id="workspace-search"
+                type="search"
+                placeholder="客户参考号、公司名称、XY 或 TMS 主号"
+                maxlength="150"
+                aria-label="搜索工作区订单"
+            /></label>
+            <button
+              type="button"
+              class="button secondary"
+              id="workspace-refresh"
+            >
+              刷新工作区
+            </button>
+          </div>
+          <nav
+            class="workspace-stages"
+            role="tablist"
+            aria-label="预报列表筛选"
+          >
+            <button
+              type="button"
+              role="tab"
+              id="stage-all"
+              data-order-stage="all"
+              aria-selected="true"
+              aria-controls="stage-panel-all"
+              class="active"
+              tabindex="0"
+            >
+              全部预报<span id="stage-count-all">0</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="stage-bound"
+              data-order-stage="bound"
+              aria-selected="false"
+              aria-controls="stage-panel-bound"
+              tabindex="-1"
+            >
+              已绑定／待实测<span id="stage-count-bound">0</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="stage-unpacked"
+              data-order-stage="unpacked"
+              aria-selected="false"
+              aria-controls="stage-panel-all"
+              tabindex="-1"
+            >
+              未集包<span id="stage-count-unpacked">0</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="stage-packed"
+              data-order-stage="packed"
+              aria-selected="false"
+              aria-controls="stage-panel-all"
+              tabindex="-1"
+            >
+              已集包<span id="stage-count-packed">0</span>
+            </button>
+          </nav>
+          <div id="stage-panel-all" role="tabpanel" aria-labelledby="stage-all">
+            <div class="section-title workspace-all-heading">
+              <p class="small muted">
+                查看全部预报，从每票详情开始预录、入库与集包；原始预报、绑定记录及实测资料始终保留。
+              </p>
+              <button id="staff-refresh" class="button secondary" hidden>
+                刷新列表
+              </button>
+            </div>
+            <form id="staff-filter" class="filter-bar">
+              <label class="field" hidden
+                ><span>搜索</span
+                ><input
+                  name="search"
+                  placeholder="客户参考号或公司名称"
+                  type="search"
+                  maxlength="150" /></label
+              ><label class="field"
+                ><span>业务状态</span
+                ><select name="status">
+                  <option value="">全部状态</option>
+                  <option value="pending">待到货</option>
+                  <option value="checking">集包中</option>
+                  <option value="processing">待处理</option>
+                  <option value="partial">部分入库</option>
+                  <option value="received">全部入库</option>
+                  <option value="cancelled">已取消</option>
+                </select></label
+              ><label class="field" hidden
+                ><span>同行公司</span
+                ><select name="company_id" id="company-filter">
+                  <option value="">全部公司</option>
+                </select></label
+              ><button class="button secondary" type="submit">筛选状态</button>
+            </form>
+            <section id="haiou-batch-panel" aria-label="海鸥批量操作"></section>
+            <div id="staff-order-list" aria-live="polite"></div>
+            <div
+              id="staff-order-pagination"
+              class="section-title"
+              aria-label="全部预报分页"
+            ></div>
+          </div>
+          <div
+            id="stage-panel-bound"
+            role="tabpanel"
+            aria-labelledby="stage-bound"
+            hidden
+          >
+            <p class="workspace-hint">
+              主单已关联，等待海鸥完整实测同步。可查看每票的原始预报、XY
+              主单及最新入仓资料。
+            </p>
+            <div id="staff-bound-list" aria-live="polite"></div>
+            <div
+              id="staff-bound-pagination"
+              class="section-title"
+              aria-label="待实测预报分页"
+            ></div>
+          </div>
+        </section>
+      </section>
+    </main>
+    <footer>
+      <span>虾远国际 · 员工预报管理</span><span>集包关联 / 海鸥自动实测</span>
+    </footer>
+    <dialog id="manual-bind-dialog" class="order-dialog" style="overflow:auto">
+      <div class="dialog-heading">
+        <h2>手动绑定／历史补单</h2>
+        <button type="button" class="icon-button" data-close-bind aria-label="关闭手动绑定">×</button>
+      </div>
+      <div data-dialog-body>
+        <p class="small muted">已有 XY 的补关联入口：先在海鸥完成集包，再刷新候选；逐票选择，核对后统一绑定。</p>
+        <section
+                class="picker-panel"
+                id="haiou-picker-panel"
+                aria-labelledby="picker-title"
+              >
+                <div class="section-title">
+                  <div>
+                    <h2 id="picker-title">选择 XY 主单</h2>
+                    <p class="small muted">
+                      先在海鸥完成集包，再刷新候选。逐票选择，核对后统一绑定。
+                    </p>
+                  </div>
+                  <span class="picker-count" id="picker-selected-count"
+                    >已选 0 票</span
+                  >
+                </div>
+                <form id="picker-filter" class="picker-filters">
+                  <label class="field" hidden
+                    ><span>所属同行公司</span
+                    ><select id="picker-company" required disabled>
+                      <option value="">正在读取公司…</option>
+                    </select></label
+                  >
+                  <label class="field"
+                    ><span>海鸥创建时间 · 起（北京时间）</span
+                    ><input id="picker-start" type="datetime-local" required
+                  /></label>
+                  <label class="field"
+                    ><span>海鸥创建时间 · 止（北京时间）</span
+                    ><input id="picker-end" type="datetime-local" required
+                  /></label>
+                  <div class="picker-filter-actions">
+                    <button
+                      class="button secondary"
+                      type="button"
+                      id="picker-recent"
+                    >
+                      最近 1 小时</button
+                    ><button
+                      class="button secondary"
+                      type="submit"
+                      id="picker-query"
+                      disabled
+                    >
+                      筛选已有候选
+                    </button>
+                  </div>
+                </form>
+                <div class="picker-sync-bar">
+                  <button
+                    class="button primary"
+                    type="button"
+                    id="picker-sync"
+                    disabled
+                  >
+                    刷新同步候选</button
+                  ><span class="small muted" id="picker-sync-status"
+                    >请选择同行公司。默认最近 1 小时，按每票预报线路筛选。</span
+                  >
+                </div>
+                <div id="picker-offline" class="notice" hidden>
+                  当前为本地预览，暂不连接真实海鸥。可查看已有候选；新建的 XY
+                  需在获准联网后抓取。
+                </div>
+                <details id="picker-mapping-panel" class="picker-mapping">
+                  <summary>
+                    线路对应设置<span class="small muted"
+                      >配置一次，按预报线路自动筛选；一条 TMS
+                      线路可对应多个海鸥渠道</span
+                    >
+                  </summary>
+                  <div id="picker-mapping-body"></div>
+                </details>
+                <div
+                  id="picker-message"
+                  class="message"
+                  role="status"
+                  hidden
+                ></div>
+                <div id="picker-order-list" aria-live="polite">
+                  <p class="empty">请选择同行公司，读取可绑定的预报。</p>
+                </div>
+                <div class="picker-review-actions">
+                  <p class="small muted" id="picker-selection-note">
+                    一票预报对应一张 XY 主单。每批最多 100 票。
+                  </p>
+                  <button
+                    class="button primary"
+                    type="button"
+                    id="picker-preview-button"
+                    disabled
+                  >
+                    核对已选对应关系
+                  </button>
+                </div>
+                <div id="picker-preview" aria-live="polite"></div>
+              </section>
+      </div>
+    </dialog>
+    <dialog id="batch-bind-dialog" class="order-dialog" style="overflow:auto">
+      <div class="dialog-heading">
+        <h2>Excel 批量绑定海鸥主单</h2>
+        <button type="button" class="icon-button" data-close-bind aria-label="关闭批量绑定">×</button>
+      </div>
+      <div data-dialog-body>
+        <div class="batch-bind-body"><div class="section-title">
+                    <div>
+                      <h2>批量绑定</h2>
+                      <p class="small muted">
+                        选择公司 → 上传对照表 → 核对匹配结果 → 确认绑定
+                      </p>
+                    </div>
+                    <a
+                      class="button secondary"
+                      href="/api/peer/staff/haiou-bind/template"
+                      >下载两列模板 ↓</a
+                    >
+                  </div>
+                  <p class="notice">
+                    表头填写“客户参考号”和“海鸥 XY
+                    主单号”，每行一票，只填写海鸥原始 XY 主号。每批最多 100
+                    票，仅支持 .xlsx，文件最大 5MB。海鸥单号须先同步到 TMS。
+                  </p>
+                  <form id="batch-bind-form">
+                    <div class="batch-bind-fields">
+                      <label class="field"
+                        ><span>所属同行公司 *</span
+                        ><select
+                          id="batch-bind-company"
+                          name="company_id"
+                          required
+                          disabled
+                        >
+                          <option value="">正在读取可绑定公司…</option>
+                        </select></label
+                      >
+                      <label class="field"
+                        ><span>两列对照表 *</span
+                        ><input
+                          id="batch-bind-file"
+                          name="file"
+                          type="file"
+                          accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                          required
+                      /></label>
+                    </div>
+                    <p id="batch-bind-company-note" class="small muted">
+                      仅可选择已绑定海鸥客户 ID 和 TMS 代理商的启用公司。
+                    </p>
+                    <div class="form-actions">
+                      <button
+                        id="batch-bind-preview-button"
+                        type="submit"
+                        class="button primary"
+                        disabled
+                      >
+                        上传并校验匹配</button
+                      ><button
+                        id="batch-bind-reset"
+                        type="button"
+                        class="text-button"
+                      >
+                        清空本批
+                      </button>
+                    </div>
+                  </form>
+                  <div
+                    id="batch-bind-message"
+                    class="message"
+                    role="status"
+                    hidden
+                  ></div>
+                  <div id="batch-bind-preview" aria-live="polite"></div></div>
+      </div>
+    </dialog>
+    <dialog id="staff-order-dialog" class="order-dialog">
+      <div class="dialog-heading">
+        <h2 data-dialog-title></h2>
+        <button data-close-dialog class="icon-button" aria-label="关闭订单详情">
+          ×
+        </button>
+      </div>
+      <div data-dialog-body></div>
+    </dialog>
+  </body>
+</html>

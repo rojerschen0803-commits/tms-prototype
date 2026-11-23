@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<script src="../mock-data.js"></script>
+<script src="../mock-api.js"></script>
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>虾远国际 · 不可达邮编管理</title>
+<link rel="stylesheet" href="../style.css?v=5">
+<style>
+.wrap { margin: 0 auto; padding: 20px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+.toolbar .spacer { flex: 1; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.table-card { border: 1px solid var(--card-border); border-radius: var(--radius); background: var(--card); overflow: hidden; box-shadow: var(--shadow); }
+table.rp { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.rp th, table.rp td { padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--card-border); }
+table.rp th { background: var(--bg-soft); color: var(--text-2); font-weight: 600; position: sticky; top: 0; }
+table.rp tr:hover td { background: var(--gray-soft); }
+.mono { font-family: var(--mono); }
+/* ⚠️ 必须有一个兜底底色：物流商从 v15.0.13 起可以由运营自己加，
+   新加的那家没有下面任何一条 .carrier-XXX 规则 —— 原来只写了 color:#fff，
+   于是新物流商的徽标是「白字 + 透明底」，在浅色主题下直接看不见。 */
+.carrier-badge { display: inline-block; padding: 2px 8px; border-radius: 5px; font-size: 11px; font-weight: 600; color: #fff; background: #607d8b; }
+.carrier-UPS { background: #8b4513; }
+.carrier-DPD { background: #dc0032; }
+.carrier-DHL { background: #ffcc00; color: #333; }
+.carrier-FEDEX { background: #4d148c; }
+.carrier-GLS { background: #003087; }
+.type-badge { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 11px; background: var(--gray-soft); color: var(--text-2); }
+.form-row { margin-bottom: 12px; }
+.form-row label { display: block; font-size: 12px; color: var(--text-2); margin-bottom: 5px; }
+.form-row input, .form-row select { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--card-border); background: var(--card); color: var(--text); font-size: 13px; }
+.actions button { margin-left: 4px; }
+.empty { padding: 40px; text-align: center; color: var(--text-3); }
+.hint { font-size: 12px; line-height: 1.7; color: var(--text-2); background: var(--bg-soft); border: 1px solid var(--card-border); border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; }
+.chk { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); margin-bottom: 12px; }
+.chk input { width: auto; }
+.result { font-size: 13px; border: 1px solid var(--card-border); border-radius: 8px; padding: 12px; margin-top: 6px; max-height: 300px; overflow: auto; }
+.result .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.result .stat { background: var(--bg-soft); border-radius: 6px; padding: 3px 9px; }
+.result .stat b { color: var(--text); }
+.result .err-list { margin: 6px 0 0; padding-left: 18px; color: var(--danger); }
+.result .err-list li { margin-bottom: 3px; }
+.result .ok-txt { color: var(--success); font-weight: 600; }
+</style>
+<link rel="stylesheet" href="../tms-shell.css?v=20261102">
+<script src="../tms-shell.js?v=2026110601" defer></script>
+</head>
+<body class="tms-shell">
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-text">
+        <div class="brand-sub">不可达邮编管理</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="btn btn-ghost" id="btnLogout" style="font-size:12px;margin-right:6px">🚪 退出</button>
+      <button class="btn btn-ghost" id="themeToggle">🌙</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="toolbar">
+      <h3 style="margin:0">🚫 不可达邮编库</h3>
+      <div class="spacer"></div>
+      <input id="keyword" type="text" placeholder="搜索邮编 / 国家 / 备注…" style="padding:7px 10px;border-radius:8px;border:1px solid var(--card-border);background:var(--card);color:var(--text);font-size:13px;width:220px;">
+      <button class="btn btn-primary btn-sm" id="btnSearch">🔍 搜索</button>
+      <button class="btn btn-primary" id="btnAdd">➕ 新增</button>
+    </div>
+
+    <div class="tip" style="font-size:12px;color:var(--text-3);margin:-4px 0 12px">
+      这里登记的是「某家物流商<b>根本不派送</b>的邮编」——
+      与偏远邮编（派送得到、但要加偏远费）是两张表、两种语义，一条邮编可以既偏远又不可达（不同物流商）。
+      录进来之后：末端打单建单 / 改地址时会一起检测，命中的单在列表上带「不可达」徽标、可用「不可达」胶囊筛出来；
+      销售门户的「邮编查询」也会把它一并报出来。
+      物流商下拉与偏远邮编<b>共用同一份主数据</b>，维护入口在
+      <a href="/remote-postcodes" style="color:var(--primary)">偏远邮编页的「🚚 物流商」</a>。
+    </div>
+
+    <div class="chips" id="carrierChips"></div>
+
+    <div class="table-card">
+      <table class="rp">
+        <thead>
+          <tr>
+            <th>物流商</th><th>国家</th><th>邮编</th><th>类型</th><th>备注</th><th style="width:120px">操作</th>
+          </tr>
+        </thead>
+        <tbody id="tbody">
+          <tr><td colspan="6" class="empty">加载中…</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div id="count" style="font-size:12px;color:var(--text-3);margin-top:10px;"></div>
+  </main>
+</div>
+
+<!-- 新增/编辑弹窗 -->
+<div class="modal-mask" id="editMask" style="display:none">
+  <div class="modal" style="max-width:460px">
+    <div class="modal-head">
+      <h3 id="editTitle">➕ 新增不可达邮编</h3>
+      <button class="modal-close" id="editClose">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <label>物流商（与偏远邮编共用主数据）</label>
+        <select id="fCarrier"></select>
+      </div>
+      <div class="form-row">
+        <label>国家（ISO 2 位码，如 ES / DE / PT）</label>
+        <input id="fCountry" type="text" placeholder="ES">
+      </div>
+      <div class="form-row">
+        <label>邮编值（前缀 / 精确邮编 / 范围 start-end）</label>
+        <input id="fValue" type="text" placeholder="35000 或 35000-35900">
+      </div>
+      <div class="form-row">
+        <label>匹配类型</label>
+        <select id="fType">
+          <option value="prefix">prefix（前缀）</option>
+          <option value="exact">exact（精确）</option>
+          <option value="range">range（范围）</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label>备注（可选，如 军事区 / 仅自提点）</label>
+        <input id="fNote" type="text" placeholder="">
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" id="editCancel">取消</button>
+      <button class="btn btn-primary" id="btnSave">保存</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script src="../unreachable_postcodes/app.js?v=2026110601"></script>
+</body>
+</html>

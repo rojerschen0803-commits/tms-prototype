@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<script src="../mock-data.js"></script>
+<script src="../mock-api.js"></script>
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>出库计划 · 虾远国际销售查询门户</title>
+<link rel="stylesheet" href="style.css?v=2">
+<style>
+/* 汇总卡片 */
+.plan-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 14px; }
+.pstat-card { background: var(--card); border: 1px solid var(--card-border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px 20px; }
+.pstat-card .pstat-label { font-size: 13px; color: var(--text-2); margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+.pstat-card .pstat-value { font-size: 30px; font-weight: 700; }
+.pstat-card .pstat-unit { font-size: 11px; color: var(--text-3); margin-top: 4px; }
+.pstat-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+/* 月历 */
+.cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; flex-wrap: wrap; gap: 10px; }
+.cal-title { font-size: 20px; font-weight: 700; }
+.cal-nav { display: flex; align-items: center; gap: 8px; }
+.cal-nav-btn { width: 34px; height: 34px; border: 1px solid var(--card-border); background: var(--card); color: var(--text); border-radius: 8px; cursor: pointer; font-size: 18px; line-height: 1; }
+.cal-nav-btn:hover { border-color: var(--primary); color: var(--primary); }
+.cal-week { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-size: 12px; color: var(--text-3); margin-bottom: 6px; font-weight: 600; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.cal-cell { min-height: 74px; background: var(--card); border: 1px solid var(--card-border); border-radius: var(--radius-sm); padding: 7px 8px; }
+.cal-cell.empty { background: transparent; border-color: transparent; }
+.cal-cell .cal-day { font-size: 13px; color: var(--text-2); font-weight: 600; margin-bottom: 5px; }
+.cal-cell.out .cal-day { color: var(--text-3); }
+.cal-cell.today { outline: 2px solid var(--primary); outline-offset: -2px; }
+.cal-cell .cal-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.cal-tag { display: inline-block; padding: 1px 7px; border-radius: 10px; font-size: 11px; color: #fff; font-weight: 600; line-height: 1.5; }
+
+.cal-empty { text-align: center; padding: 40px 0; color: var(--text-3); font-size: 14px; }
+.cal-summary { font-size: 13px; color: var(--text-2); margin-top: 14px; }
+
+@media (max-width: 720px) {
+  .plan-stats { grid-template-columns: repeat(2, 1fr); }
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <img class="brand-logo" src="logo.png?v=2" alt="虾远国际">
+    <div>
+      <div class="brand-name">出库计划</div>
+      <div class="brand-sub">各线路出库安排 · 以轨迹模板为准，每月 20 号自动生成下月计划</div>
+    </div>
+  </div>
+  <div class="top-actions">
+    <span id="userInfo" style="font-size:13px;color:var(--text-2)"></span>
+    <button class="btn btn-ghost" onclick="location.href='/'">🏠 返回首页</button>
+    <button class="btn btn-ghost" id="themeToggle" title="切换深浅色">🌙</button>
+    <button class="btn btn-ghost" id="btnLogout">🚪 退出登录</button>
+  </div>
+</header>
+
+<div class="container">
+
+  <div class="plan-stats" id="planStats"></div>
+
+  <div class="card">
+    <div class="cal-head">
+      <div class="cal-title" id="calTitle">—</div>
+      <div class="cal-nav">
+        <button class="cal-nav-btn" onclick="shiftMonth(-1)" title="上个月">‹</button>
+        <button class="btn btn-ghost" style="font-size:13px" onclick="gotoToday()">本月</button>
+        <button class="cal-nav-btn" onclick="shiftMonth(1)" title="下个月">›</button>
+      </div>
+    </div>
+    <div class="cal-week">
+      <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
+    </div>
+    <div class="cal-grid" id="calGrid"></div>
+    <div class="cal-summary" id="calSummary"></div>
+  </div>
+
+</div>
+
+<script>
+/* ============ 主题 ============ */
+const savedTheme = localStorage.getItem('theme') || 'dark';
+document.documentElement.setAttribute('data-theme', savedTheme);
+const themeToggle = document.getElementById('themeToggle');
+themeToggle.textContent = savedTheme === 'dark' ? '🌙' : '☀️';
+themeToggle.addEventListener('click', () => {
+  const cur = document.documentElement.getAttribute('data-theme');
+  const next = cur === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  localStorage.setItem('theme', next);
+  themeToggle.textContent = next === 'dark' ? '🌙' : '☀️';
+});
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+const ROUTE_META = {
+  sea:   { cn: '海运', color: '#1D6FA3' },
+  rail:  { cn: '铁路', color: '#2D9F4E' },
+  air:   { cn: '特快空运', color: '#E05742' },
+  truck: { cn: '卡航', color: '#7B5EA7' },
+  // v15.3.0（tms_demo 合入）：经济空运单独一条线（每周六出库），原「空运」改叫「特快空运」
+  air_economy: { cn: '经济空运', color: '#D69A2D' },
+};
+const ROUTE_ORDER = ['sea', 'rail', 'air', 'truck', 'air_economy'];
+
+let currentMonth = null;   // 'YYYY-MM'
+
+function todayYM() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+}
+
+function parseYM(ym) {
+  const [y, m] = ym.split('-').map(Number);
+  return { y, m };
+}
+
+function shiftMonth(delta) {
+  const { y, m } = parseYM(currentMonth);
+  const d = new Date(y, m - 1 + delta, 1);
+  currentMonth = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  loadPlan();
+}
+
+function gotoToday() {
+  currentMonth = todayYM();
+  loadPlan();
+}
+
+// v15.2.0（OMS_demo 合入）：2026-11 起卡航记「发车」日（接口 route_date_labels.truck 说了算，没有就按月份判）
+function truckUsesDeparture(data) {
+  const label = data?.route_date_labels?.truck;
+  return label ? label === '卡航发车' : currentMonth >= '2026-11';
+}
+
+function renderStats(byRoute, data) {
+  const box = document.getElementById('planStats');
+  box.innerHTML = ROUTE_ORDER.map(k => {
+    const meta = ROUTE_META[k];
+    const n = byRoute ? (byRoute[k] ?? 0) : 0;
+    return `<div class="pstat-card">
+      <div class="pstat-label"><span class="pstat-dot" style="background:${meta.color}"></span>${meta.cn}</div>
+      <div class="pstat-value" style="color:${meta.color}">${n}</div>
+      <div class="pstat-unit">${k === 'truck' && truckUsesDeparture(data) ? '本月发车次数' : '本月出库次数'}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderCalendar(data) {
+  const { y, m } = parseYM(currentMonth);
+  const grid = document.getElementById('calGrid');
+  const summary = document.getElementById('calSummary');
+  document.getElementById('calTitle').textContent = `${y}年${m}月`;
+
+  if (!data || !data.has_data) {
+    // 出库计划 = 轨迹模板的月度视图：没有计划就是该月还没有轨迹模板（下月模板每月 20 号自动生成）
+    grid.innerHTML = `<div class="cal-empty" style="grid-column:1/-1">该月暂无出库计划<br><span style="font-size:12px">该月的轨迹模板尚未生成；下月模板在每月 20 号自动生成，也可在主系统「物流轨迹编辑器」点「⚡ 生成下月模板」</span></div>`;
+    summary.textContent = '';
+    return;
+  }
+
+  // 按日期分组线路
+  const byDate = {};
+  (data.items || []).forEach(it => {
+    (byDate[it.date] = byDate[it.date] || []).push(it.route);
+  });
+
+  const firstWeekday = new Date(y, m - 1, 1).getDay(); // 0=周日
+  const daysInMonth = new Date(y, m, 0).getDate();
+  const todayStr = todayYM() === currentMonth ? new Date().getDate() : -1;
+
+  let cells = '';
+  for (let i = 0; i < firstWeekday; i++) {
+    cells += '<div class="cal-cell empty"></div>';
+  }
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dateStr = `${currentMonth}-${String(d).padStart(2, '0')}`;
+    const routes = byDate[dateStr] || [];
+    const tags = routes.map(r => {
+      const meta = ROUTE_META[r] || { cn: r, color: '#888' };
+      return `<span class="cal-tag" style="background:${meta.color}">${esc(meta.cn)}</span>`;
+    }).join('');
+    const isToday = d === todayStr ? ' today' : '';
+    cells += `<div class="cal-cell${isToday}">
+      <div class="cal-day">${d}</div>
+      <div class="cal-tags">${tags}</div>
+    </div>`;
+  }
+  grid.innerHTML = cells;
+
+  // 汇总行：总出库次数 + 各线路明细
+  const parts = ROUTE_ORDER.filter(k => (data.by_route?.[k] ?? 0) > 0)
+    .map(k => `${ROUTE_META[k].cn} ${data.by_route[k]} 次`);
+  const hasTruckDeparture = (data.by_route?.truck ?? 0) > 0 && truckUsesDeparture(data);
+  summary.textContent = `本月共 ${data.total ?? 0} 次${hasTruckDeparture ? '计划' : '出库'}` + (parts.length ? ` · ${parts.join(' · ')}` : '');
+}
+
+function loadPlan() {
+  if (!currentMonth) currentMonth = todayYM();
+  fetch(`/api/outbound-plan?month=${encodeURIComponent(currentMonth)}`, { credentials: 'same-origin' })
+    .then(r => r.json())
+    .then(data => {
+      if (data.error) { renderStats(null); renderCalendar(null); return; }
+      renderStats(data.by_route, data);
+      renderCalendar(data);
+    })
+    .catch(() => { renderStats(null); renderCalendar(null); });
+}
+
+/* ============ 初始化 ============ */
+fetch('/api/me', { credentials: 'same-origin' }).then(r => r.json()).then(u => {
+  if (u.error) { location.href = '/login'; return; }
+  const roleLabel = u.role === 'admin' ? '管理员' : '销售';
+  document.getElementById('userInfo').textContent = `👤 ${u.username || u.nickname}（${roleLabel}）`;
+  currentMonth = todayYM();
+  loadPlan();
+}).catch(() => { location.href = '/login'; });
+
+document.getElementById('btnLogout').addEventListener('click', () => {
+  fetch('/api/logout', { method: 'POST', credentials: 'same-origin' }).finally(() => location.href = '/login');
+});
+</script>
+</body>
+</html>

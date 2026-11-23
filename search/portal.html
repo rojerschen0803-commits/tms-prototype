@@ -1,0 +1,1650 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<script src="../mock-data.js"></script>
+<script src="../mock-api.js"></script>
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>虾远国际 · 销售查询门户</title>
+<link rel="stylesheet" href="style.css?v=2">
+<style>
+/* 复选框列 */
+.col-check { width: 40px; text-align: center; }
+.col-check input[type="checkbox"] { width: 16px; height: 16px; cursor: pointer; }
+
+/* 选中状态 */
+.row-selected { background: var(--primary-soft) !important; }
+
+/* 销售账号管理弹窗（v14.5.16）：6 列 + 4 个操作按钮，默认 640px 的弹窗装不下 ——
+   .modal-body 只设了 overflow-y:auto，内容一超宽浏览器就把 overflow-x 也算成 auto，于是出现横向滚动条。
+   处理：弹窗加宽到 1040px（小屏按 96vw），列内容允许换行、操作按钮可折行，任何宽度下都不出横向条。 */
+.modal.modal-users { width: 1040px; max-width: 96vw; }
+.modal.modal-users .modal-body { overflow-x: hidden; }
+.users-table th, .users-table td { padding: 10px 12px; }
+.users-table td { white-space: normal; vertical-align: middle; }
+.users-table td.col-name { white-space: nowrap; }
+.users-table td.col-owned { font-size: 12px; line-height: 1.6; min-width: 150px; }
+.users-table td.col-time { font-size: 12px; color: var(--text-3); white-space: nowrap; }
+.users-table td.col-actions { text-align: right; }
+.users-table .actions { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.users-table .actions .btn { padding: 3px 9px; font-size: 12px; white-space: nowrap; }
+/* 第二层弹窗（移交对话框）压在账号管理弹窗之上 */
+.modal-overlay.modal-overlay-2 { z-index: 120; background: rgba(0,0,0,.35); }
+.transfer-summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
+.transfer-summary .ts-card { background: var(--bg-soft); border-radius: 8px; padding: 10px 12px; text-align: center; }
+.transfer-summary .ts-num { font-size: 20px; font-weight: 700; }
+.transfer-summary .ts-label { font-size: 12px; color: var(--text-3); margin-top: 2px; }
+.form-item label { display: block; font-size: 13px; color: var(--text-2); margin-bottom: 6px; }
+@media (max-width: 720px) { .transfer-summary { grid-template-columns: repeat(2, 1fr); } }
+
+/* 已选中计数条 */
+.selection-bar {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 14px; background: var(--primary-soft);
+  border: 1px solid var(--primary); border-radius: var(--radius-sm);
+  margin-bottom: 14px; font-size: 13px; color: var(--text);
+}
+.selection-bar .count { font-weight: 700; color: var(--primary); }
+.selection-bar .btn { padding: 5px 12px; font-size: 12px; }
+
+/* 超链接 */
+a.carrier-link { color: var(--primary); text-decoration: none; }
+a.carrier-link:hover { text-decoration: underline; }
+
+/* 状态标签 */
+.status-tag {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 8px; border-radius: 12px;
+  font-size: 12px; font-weight: 600; line-height: 1.5;
+}
+.status-tag::before {
+  content: ''; width: 7px; height: 7px; border-radius: 50%;
+  background: currentColor; flex-shrink: 0;
+}
+.status-transit { background: var(--primary-soft); color: var(--primary); }
+.status-delivered { background: var(--success-soft); color: var(--success); }
+.status-exception { background: var(--warn-soft); color: var(--warn); }
+.status-pending { background: var(--bg-soft); color: var(--text-3); }
+
+/* 货物状态标签（6 态递进：待出库/装柜中/已发货/运输中清关中/已放行待交仓） */
+.goods-tag {
+  display: inline-block; padding: 2px 8px; border-radius: 12px;
+  font-size: 12px; font-weight: 600; white-space: nowrap;
+}
+.goods-pending { background: #FFF3E0; color: #E65100; }
+.goods-loading { background: #ECEFF1; color: #455A64; }
+.goods-shipped { background: #E3F2FD; color: #1565C0; }
+.goods-transit { background: #E8EAF6; color: #3949AB; }
+.goods-released { background: #E8F5E9; color: #2E7D32; }
+
+/* 统计卡片 */
+.section-heading {
+  font-size: 15px; font-weight: 700; color: var(--text);
+  margin: 2px 0 10px 2px;
+}
+.stats-row {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px;
+  margin-bottom: 14px;
+}
+.stat-card {
+  background: var(--card); border: 1px solid var(--card-border);
+  border-radius: var(--radius); box-shadow: var(--shadow);
+  padding: 18px 20px; text-align: center;
+}
+.stat-card .stat-label { font-size: 13px; color: var(--text-2); margin-bottom: 8px; }
+.stat-card .stat-value { font-size: 28px; font-weight: 700; color: var(--primary); }
+.stat-card .stat-unit { font-size: 11px; color: var(--text-3); margin-top: 4px; }
+
+/* 偏远邮编查询 */
+.remote-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.remote-row .form-input { flex: 1; min-width: 160px; }
+.remote-result-tag {
+  display: inline-block; padding: 4px 12px; border-radius: 14px;
+  font-size: 13px; font-weight: 600; margin-right: 6px;
+}
+
+/* 承运商电话折叠面板 */
+.collapse-toggle {
+  display: flex; align-items: center; justify-content: space-between; width: 100%;
+  background: none; border: none; cursor: pointer; padding: 0;
+  font-size: 15px; font-weight: 700; color: var(--text);
+}
+.collapse-arrow { transition: transform .2s; font-size: 12px; }
+.collapse-toggle.open .collapse-arrow { transform: rotate(180deg); }
+.contact-group { margin-top: 16px; }
+.contact-group .cg-title {
+  font-size: 14px; font-weight: 700; color: var(--primary);
+  margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--card-border);
+}
+.contact-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 8px 16px;
+}
+.contact-item {
+  display: flex; justify-content: space-between; gap: 10px;
+  font-size: 13px; padding: 6px 0;
+}
+.contact-item .ci-country { color: var(--text-2); flex-shrink: 0; }
+.contact-item .ci-phone { color: var(--text); font-weight: 600; text-align: right; }
+.contact-item .ci-note { color: var(--text-3); font-size: 11px; }
+
+/* 整柜区块（客户ID搜索结果） */
+.container-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 12px; margin-bottom: 18px;
+}
+
+/* XY订单号点击展开 */
+.order-no-link {
+  color: var(--primary);
+  text-decoration: none;
+  cursor: pointer;
+  border-bottom: 1px dashed var(--primary);
+}
+.order-no-link:hover { text-decoration: none; opacity: 0.8; }
+
+/* 品名小字（XY号下方） */
+.order-remark {
+  font-size: 11px; color: var(--text-3);
+  margin-top: 2px; line-height: 1.4;
+  max-width: 280px;
+  overflow: hidden; text-overflow: ellipsis;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  word-break: break-all;
+}
+
+/* 负责人标签 */
+.owner-tag {
+  display: inline-block; padding: 2px 8px; border-radius: 10px;
+  font-size: 12px; font-weight: 600;
+  background: var(--primary-soft); color: var(--primary);
+  white-space: nowrap;
+}
+
+/* 定价编辑区 */
+.pricing-block {
+  margin-top: 12px; padding-top: 12px;
+  border-top: 1px dashed var(--card-border);
+}
+.pricing-block .pb-title {
+  font-size: 13px; font-weight: 700; color: var(--text);
+  margin-bottom: 10px;
+}
+.pricing-row {
+  display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap;
+}
+.pricing-field { display: flex; flex-direction: column; gap: 4px; }
+.pricing-field label { font-size: 11px; color: var(--text-3); }
+.pricing-field input, .pricing-field select {
+  padding: 5px 8px; border: 1px solid var(--card-border);
+  border-radius: 6px; background: var(--card); color: var(--text);
+  font-size: 13px; width: 110px;
+}
+.pricing-field input[type="number"] { width: 90px; }
+.pricing-field input:disabled {
+  background: var(--bg-soft); color: var(--text-3); cursor: not-allowed;
+}
+.freight-display {
+  font-size: 15px; font-weight: 700; color: var(--primary);
+}
+.final-amount {
+  font-size: 17px; font-weight: 800; color: var(--primary);
+}
+.pricing-reason {
+  flex: 1; min-width: 180px;
+}
+.pricing-reason input { width: 100%; }
+.pricing-locked-tip {
+  color: var(--warn); font-size: 12px; margin-top: 8px;
+}
+.pricing-log {
+  margin-top: 12px; font-size: 12px;
+}
+.pricing-log table { width: 100%; border-collapse: collapse; }
+.pricing-log th, .pricing-log td {
+  padding: 4px 8px; text-align: left; border-bottom: 1px solid var(--card-border);
+}
+.pricing-log th { color: var(--text-3); font-weight: 600; }
+
+.detail-row { background: var(--bg-soft); }
+.box-detail-panel {
+  padding: 14px 16px;
+  border-top: 1px dashed var(--card-border);
+}
+.box-detail-summary {
+  display: flex; gap: 20px; align-items: center;
+  margin-bottom: 12px; flex-wrap: wrap;
+}
+.box-detail-summary .bd-item {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 13px;
+}
+.box-detail-summary .bd-label { color: var(--text-3); }
+.box-detail-summary .bd-value { font-weight: 700; color: var(--primary); font-size: 15px; }
+
+.box-detail-table {
+  width: 100%; border-collapse: collapse; font-size: 12px;
+}
+.box-detail-table th,
+.box-detail-table td {
+  padding: 6px 10px; text-align: left;
+  border-bottom: 1px solid var(--card-border);
+}
+.box-detail-table th {
+  color: var(--text-3); font-weight: 600; background: var(--card);
+}
+.box-detail-table td { color: var(--text); }
+.box-detail-table .num { font-family: monospace; }
+
+.box-detail-incomplete {
+  color: var(--warn); font-size: 12px; margin-top: 8px;
+}
+
+/* 选中条总计 */
+.sel-total {
+  margin-left: auto; display: flex; gap: 16px; align-items: center;
+  font-size: 13px;
+}
+.sel-total .st-item { display: flex; align-items: center; gap: 4px; }
+.sel-total .st-label { color: var(--text-3); }
+.sel-total .st-value { font-weight: 700; color: var(--primary); }
+
+.container-card {
+  background: var(--card); border: 1px solid var(--card-border);
+  border-radius: var(--radius); box-shadow: var(--shadow);
+  padding: 14px 16px;
+}
+.container-card .cc-no {
+  font-family: monospace; font-weight: 700; color: var(--primary);
+  font-size: 15px; margin-bottom: 10px; letter-spacing: .5px;
+}
+.container-card .cc-grid {
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 14px;
+  font-size: 13px;
+}
+.container-card .cc-item { display: flex; flex-direction: column; gap: 2px; }
+.container-card .cc-label { color: var(--text-3); font-size: 11px; }
+.container-card .cc-value { color: var(--text); font-weight: 600; }
+.container-card .cc-cid {
+  display: inline-block; margin-left: 8px; padding: 1px 8px;
+  border-radius: 10px; font-size: 11px; font-weight: 600;
+  background: var(--primary-soft); color: var(--primary);
+}
+
+</style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="brand">
+      <img class="brand-logo" src="logo.png?v=2" alt="虾远国际">
+      <div>
+        <div class="brand-name">虾远国际</div>
+        <div class="brand-sub">销售订单进度查询</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span id="userInfo" style="font-size:13px;color:var(--text-2)"></span>
+      <a class="btn btn-ghost" href="/pending" id="btnPending" style="text-decoration:none">📋 待支付订单</a>
+      <a class="btn btn-ghost" href="/plan" style="text-decoration:none">📅 出库计划</a>
+      <button class="btn btn-ghost" id="btnManage" style="display:none">👥 账号管理</button>
+      <button class="btn btn-ghost" id="themeToggle" title="切换深浅色">🌙</button>
+      <button class="btn btn-ghost" id="btnLogout">🚪 退出登录</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+        <div class="card-title" style="margin-bottom:0">🔍 订单进度批量查询</div>
+        <a class="btn btn-ghost" href="/download/packing-template" style="font-size:13px" title="整柜客户填写装箱单用，B端客户专用">📥 下载装箱单模板（B端客户专用）</a>
+      </div>
+      <div class="card-desc">在下方批量粘贴 <b>XY 订单号</b>、<b>尾程转单号</b> 或 <b>客户ID</b>（纯数字，如 2661010，支持按行、逗号、空格分隔）：</div>
+      <textarea id="txNumbers" class="batch-input" placeholder="例如：&#10;XY12853005984&#10;XY12853005983&#10;01455189669652"></textarea>
+      <div class="action-bar">
+        <span class="hint" id="hint">已就绪，请输入单号进行查询</span>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-ghost" onclick="clearInput()">清空</button>
+          <button class="btn btn-primary-solid" id="btnSearch" onclick="doSearch()">🔎 批量查询</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 搜索结果（紧跟查询框显示） -->
+    <div class="card" id="resultCard" style="display:none">
+      <!-- 选中操作条 -->
+      <div class="selection-bar" id="selBar" style="display:none">
+        <span>已选中 <span class="count" id="selCount">0</span> 条</span>
+        <button class="btn btn-primary-solid" onclick="copyOrderNos()">📋 复制订单号</button>
+        <button class="btn btn-primary-solid" onclick="copyOrderWithTransfer()">📋 复制订单+转单号</button>
+        <button class="btn btn-ghost" onclick="copySelectedFull()">📋 复制全部</button>
+        <button class="btn btn-primary-solid" onclick="downloadDeliveryNoteBatch()">📦 下载发货单</button>
+        <div class="sel-total" id="selTotal" style="display:none">
+          <span class="st-item"><span class="st-label">计费重合计</span><span class="st-value" id="selTotalCw">0</span> kg</span>
+          <span class="st-item"><span class="st-label">立方数合计</span><span class="st-value" id="selTotalVol">0</span> m³</span>
+        </div>
+      </div>
+
+      <div class="action-bar" id="resultActionBar" style="margin-top:0;margin-bottom:14px">
+        <div class="card-title" style="margin-bottom:0">📋 查询结果（<span id="resTotal">0</span> 条）</div>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-ghost" onclick="invertSelection()">🔄 反选</button>
+          <button class="btn btn-ghost" onclick="exportCsv()">📥 导出 Excel</button>
+        </div>
+      </div>
+
+      <!-- 整柜区块（客户ID搜索时显示） -->
+      <div id="containersSection" style="display:none"></div>
+
+      <div class="table-wrap" id="orderTableWrap">
+        <table>
+          <thead id="thead"></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 库存统计卡片 -->
+    <div class="section-heading">📦 库存</div>
+    <div class="stats-row" id="statsRow">
+      <div class="stat-card">
+        <div class="stat-label">普货柜</div>
+        <div class="stat-value" id="statEsPt">—</div>
+        <div class="stat-unit">总体积 m³</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">敏感柜</div>
+        <div class="stat-value" id="statOther">—</div>
+        <div class="stat-unit">总体积 m³</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">空运</div>
+        <div class="stat-value" id="statAir">—</div>
+        <div class="stat-unit">普货/敏感 m³</div>
+      </div>
+    </div>
+
+    <!-- 邮编判定（v15.3.19：偏远 + 是否可达一次查出来；输入框 / 按钮 / 交互没变）-->
+    <div class="card">
+      <div class="card-title">📍 邮编查询</div>
+      <div class="card-desc">输入国家和邮编，查偏远（哪个物流商加偏远费）与可达（哪个物流商不派送）：</div>
+      <div class="remote-row">
+        <input id="remoteCountry" class="form-input" placeholder="国家（如 德国 / 西班牙 / DE）">
+        <input id="remotePostcode" class="form-input" placeholder="邮编（如 27498）">
+        <button class="btn btn-primary-solid" onclick="checkRemote()">🔍 查询</button>
+      </div>
+      <div id="remoteResult" style="margin-top:12px"></div>
+    </div>
+
+    <!-- 承运商联系电话（可折叠） -->
+    <div class="card">
+      <button class="collapse-toggle" id="contactToggle" onclick="toggleContacts()">
+        <span>📞 承运商联系电话（欧洲各国客服热线）</span>
+        <span class="collapse-arrow">▼</span>
+      </button>
+      <div id="contactsPanel" style="display:none">
+        <div class="card-desc" style="margin-top:12px">以下电话整理自公开渠道，部分为当地拨打格式，从海外拨打请加对应国家区号。菜鸟国际在欧洲无当地客服，请拨打中国客服热线。</div>
+        <div id="contactsContent"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="modalRoot"></div>
+  <!-- 第二层弹窗根节点：账号管理弹窗里再弹「移交」对话框用，互不覆盖 -->
+  <div id="modalRoot2"></div>
+
+<script>
+/* ============ 主题 ============ */
+const themeToggle = document.getElementById('themeToggle');
+const savedTheme = localStorage.getItem('theme') || 'dark';
+document.documentElement.setAttribute('data-theme', savedTheme);
+themeToggle.textContent = savedTheme === 'dark' ? '🌙' : '☀️';
+themeToggle.addEventListener('click', () => {
+  const cur = document.documentElement.getAttribute('data-theme');
+  const next = cur === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  localStorage.setItem('theme', next);
+  themeToggle.textContent = next === 'dark' ? '🌙' : '☀️';
+});
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+/* 状态标签颜色映射 */
+function statusClass(statusKey, label) {
+  if (!statusKey) return 'status-pending';  // 四阶段回退 → 灰
+  const green = ['Delivered'];
+  const red = ['DeliveryFailure', 'Exception', 'Expired', 'error', 'NotFound'];
+  const blue = ['InTransit', 'OutForDelivery', 'InfoReceived', 'AvailableForPickup'];
+  if (green.includes(statusKey)) return 'status-delivered';
+  if (red.includes(statusKey)) return 'status-exception';
+  if (blue.includes(statusKey)) return 'status-transit';
+  return 'status-pending';
+}
+
+/* ============ 用户信息 ============ */
+let currentUser = null;
+fetch('/api/me', { credentials: 'same-origin' }).then(r => r.json()).then(u => {
+  if (u.error) { location.href = '/login'; return; }
+  currentUser = u;
+  const roleLabel = u.role === 'admin' ? '管理员' : '销售';
+  document.getElementById('userInfo').textContent = `👤 ${u.username || u.nickname}（${roleLabel}）`;
+  if (u.role === 'admin') {
+    document.getElementById('btnManage').style.display = '';
+  }
+});
+
+// 待支付订单角标
+fetch('/api/haiou/stats', { credentials: 'same-origin' }).then(r => r.json()).then(d => {
+  if (d.error) return;
+  const n = d.total || 0;
+  if (n > 0) {
+    const btn = document.getElementById('btnPending');
+    btn.textContent = `📋 待支付订单 (${n})`;
+  }
+}).catch(() => {});
+
+document.getElementById('btnLogout').addEventListener('click', () => {
+  fetch('/api/logout', { method: 'POST', credentials: 'same-origin' }).finally(() => location.href = '/login');
+});
+document.getElementById('btnManage').addEventListener('click', showUserModal);
+
+/* ============ 库存统计卡片 ============ */
+function loadStats() {
+  fetch('/api/stats/inventory', { credentials: 'same-origin' })
+    .then(r => r.json())
+    .then(res => {
+      if (res.error) return;
+      document.getElementById('statEsPt').textContent = res.card_es_pt ? res.card_es_pt.volume : '—';
+      document.getElementById('statOther').textContent = res.card_other ? res.card_other.volume : '—';
+      if (res.card_air) {
+        document.getElementById('statAir').textContent = res.card_air.total;
+        document.getElementById('statAir').nextElementSibling.textContent = `普货 ${res.card_air.normal} / 敏感 ${res.card_air.sensitive} m³`;
+      }
+    })
+    .catch(() => {});
+}
+
+/* ============ 邮编查询：偏远 + 是否可达（v15.3.19）============ */
+function checkRemote() {
+  const country = document.getElementById('remoteCountry').value.trim();
+  const postcode = document.getElementById('remotePostcode').value.trim();
+  const box = document.getElementById('remoteResult');
+  if (!country || !postcode) { box.innerHTML = '<span style="color:var(--warn)">请输入国家和邮编</span>'; return; }
+  box.innerHTML = '<span style="color:var(--text-3)">查询中...</span>';
+  fetch('/api/remote/check', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    credentials: 'same-origin',
+    body: JSON.stringify({ country, postcode })
+  })
+  .then(r => r.json())
+  .then(res => {
+    if (res.error) { box.innerHTML = `<span style="color:var(--warn)">${esc(res.error)}</span>`; return; }
+    // ① 偏远（老结果，一字未改）
+    let html;
+    if (res.is_remote) {
+      const tags = res.remote_carriers.map(c => `<span class="remote-result-tag status-exception">${esc(c)} 偏远</span>`).join('');
+      html = `<div style="font-weight:600;color:var(--warn);margin-bottom:6px">⚠️ 该邮编偏远，命中的物流商：</div>${tags}`;
+    } else {
+      html = `<div style="font-weight:600;color:var(--success)">✅ 该邮编非偏远</div>`;
+    }
+    // ② 不可达（v15.3.19 新增的那一段提示）。
+    //    unreachable_available=false = 内部库上还没有这张表 —— 这时**什么都不说**，
+    //    绝不能印「可达」（没数据不等于能派送）。
+    if (res.unreachable_available) {
+      if (res.is_unreachable) {
+        const bad = res.unreachable_carriers.map(c => `<span class="remote-result-tag status-exception">${esc(c)} 不派送</span>`).join('');
+        html += `<div style="font-weight:600;color:var(--danger,#d32f2f);margin:10px 0 6px">🚫 该邮编不可达，以下物流商不派送：</div>${bad}`
+             +  `<div style="font-size:12px;color:var(--text-3);margin-top:6px">下单前请换可派送的物流商，或与客户确认改地址 / 自提。</div>`;
+      } else {
+        html += `<div style="font-weight:600;color:var(--success);margin-top:10px">✅ 该邮编可达（没有物流商登记为不派送）</div>`;
+      }
+    }
+    box.innerHTML = html;
+  })
+  .catch(() => { box.innerHTML = '<span style="color:var(--warn)">查询失败，请检查网络</span>'; });
+}
+
+/* ============ 承运商电话 ============ */
+let contactsLoaded = false;
+function toggleContacts() {
+  const panel = document.getElementById('contactsPanel');
+  const toggle = document.getElementById('contactToggle');
+  if (panel.style.display === 'none') {
+    panel.style.display = 'block';
+    toggle.classList.add('open');
+    if (!contactsLoaded) { loadContacts(); contactsLoaded = true; }
+  } else {
+    panel.style.display = 'none';
+    toggle.classList.remove('open');
+  }
+}
+
+function loadContacts() {
+  const box = document.getElementById('contactsContent');
+  box.innerHTML = '<div style="color:var(--text-3)">加载中...</div>';
+  fetch('/api/carrier-contacts', { credentials: 'same-origin' })
+    .then(r => r.json())
+    .then(data => {
+      const order = ['UPS', 'DPD', 'DHL', 'FEDEX', 'GLS', '菜鸟国际'];
+      const html = order.map(carrier => {
+        const items = data[carrier] || [];
+        if (!items.length) return '';
+        const itemsHtml = items.map(it => `
+          <div class="contact-item">
+            <span class="ci-country">${esc(it.country_cn)}</span>
+            <span style="text-align:right">
+              <div class="ci-phone">${esc(it.phone)}</div>
+              ${it.note ? `<div class="ci-note">${esc(it.note)}</div>` : ''}
+            </span>
+          </div>`).join('');
+        return `<div class="contact-group">
+          <div class="cg-title">${esc(carrier)}</div>
+          <div class="contact-grid">${itemsHtml}</div>
+        </div>`;
+      }).join('');
+      box.innerHTML = html || '<div style="color:var(--text-3)">暂无数据</div>';
+    })
+    .catch(() => { box.innerHTML = '<div style="color:var(--warn)">加载失败</div>'; });
+}
+
+loadStats();
+
+/* ============ 查询 ============ */
+let lastResults = [];
+let selectedIds = new Set();
+let isCustomerSearch = false;
+let lastContainers = [];
+
+function clearInput() {
+  document.getElementById('txNumbers').value = '';
+  document.getElementById('resultCard').style.display = 'none';
+  document.getElementById('hint').textContent = '已就绪，请输入单号进行查询';
+  selectedIds.clear();
+  isCustomerSearch = false;
+  lastContainers = [];
+  updateSelBar();
+}
+
+function doSearch() {
+  const text = document.getElementById('txNumbers').value.trim();
+  if (!text) { alert('请输入需要查询的单号'); return; }
+  const btn = document.getElementById('btnSearch');
+  btn.disabled = true; btn.textContent = '查询中...';
+  selectedIds.clear();
+  updateSelBar();
+  fetch('/api/orders/search', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    credentials: 'same-origin',
+    body: JSON.stringify({ numbers: text })
+  })
+  .then(r => r.json())
+  .then(res => {
+    btn.disabled = false; btn.textContent = '🔎 批量查询';
+    if (res.error) { alert(res.error); return; }
+    if (res.search_type === 'customer_id') {
+      isCustomerSearch = true;
+      lastContainers = res.containers || [];
+      lastResults = res.orders || [];
+      renderCustomerResults();
+    } else {
+      isCustomerSearch = false;
+      lastContainers = [];
+      document.getElementById('containersSection').style.display = 'none';
+      lastResults = res.items || [];
+      renderTable(lastResults);
+    }
+    const total = res.total != null ? res.total : lastResults.length;
+    document.getElementById('hint').textContent = `查询完成，共找到 ${total} 条记录`;
+  })
+  .catch(() => {
+    btn.disabled = false; btn.textContent = '🔎 批量查询';
+    alert('查询失败，请检查网络');
+  });
+}
+
+/* ============ 客户ID搜索结果渲染 ============ */
+function formatPayTime(t) {
+  if (!t) return '—';
+  return t.slice(0, 10).replace(/-/g, '/');
+}
+
+function renderCustomerResults() {
+  // 整柜区块（上）
+  const csec = document.getElementById('containersSection');
+  if (lastContainers.length) {
+    csec.style.display = '';
+    csec.innerHTML = `
+      <div class="section-heading">📦 整柜（${lastContainers.length}）</div>
+      <div class="container-grid">
+        ${lastContainers.map(c => `
+          <div class="container-card">
+            <div class="cc-no">${esc(c.container_no)}<span class="cc-cid">客户 ${esc(c.customer_id)}</span></div>
+            <div class="cc-grid">
+              <div class="cc-item"><span class="cc-label">ETD（预计离港）</span><span class="cc-value">${esc(c.etd || '—')}</span></div>
+              <div class="cc-item"><span class="cc-label">ETA（预计到港）</span><span class="cc-value">${esc(c.eta || '—')}</span></div>
+              <div class="cc-item"><span class="cc-label">清关状态</span><span class="cc-value">${c.clearance_done ? '已完成' : '未完成'}</span></div>
+              <div class="cc-item"><span class="cc-label">清关完成时间</span><span class="cc-value">${esc(c.clearance_date || '—')}</span></div>
+              <div class="cc-item"><span class="cc-label">预计交海外仓</span><span class="cc-value">${esc(c.eta_warehouse || '—')}</span></div>
+              <div class="cc-item"><span class="cc-label">总运费</span><span class="cc-value">${c.total_freight != null ? (c.currency === 'EUR' ? '€' : '¥') + c.total_freight : '—'}</span></div>
+              <div class="cc-item"><span class="cc-label">支付时间</span><span class="cc-value">${esc(formatPayTime(c.first_fill_time))}</span></div>
+              <div class="cc-item"><span class="cc-label">负责人</span><span class="cc-value">${esc(c.owner_name || '—')}</span></div>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:12px">
+              <button class="btn btn-ghost" style="flex:1;font-size:12px" onclick="downloadPackingList('${esc(c.container_no)}')">📥 下载装箱单</button>
+              <button class="btn btn-primary-solid" style="flex:1;font-size:12px" onclick="fillContainerFreight('${esc(c.container_no)}','${esc(c.customer_id)}')">💰 填运费</button>
+            </div>
+          </div>
+        `).join('')}
+      </div>`;
+  } else {
+    csec.style.display = 'none';
+  }
+
+  // XY 订单表格（下）
+  renderTable(lastResults);
+}
+
+/* ============ 表格渲染 ============ */
+function renderThead(showCustomerId) {
+  const thead = document.getElementById('thead');
+  let html = '<tr>';
+  html += '<th class="col-check"><input type="checkbox" id="chkAll" title="全选" onclick="toggleAll()"></th>';
+  if (showCustomerId) html += '<th>客户ID</th>';
+  html += '<th>XY 订单号</th>';
+  html += '<th>负责人</th>';
+  html += '<th>状态</th>';
+  html += '<th>ETA（预计到港）</th>';
+  html += '<th>尾程转单号</th>';
+  html += '<th>尾程快递服务商</th>';
+  html += '<th>清关状态</th>';
+  html += '<th>清关完成时间</th>';
+  html += '<th>预计交海外仓时间</th>';
+  html += '<th>发货单</th>';
+  html += '</tr>';
+  thead.innerHTML = html;
+}
+
+function goodsStatusCell(it) {
+  const stage = it.goods_stage || (it.pending ? 'pending' : 'loading');
+  if (stage === 'tail') {
+    // 尾程派送状态（沿用原派送进度多标签堆叠）
+    const statuses = it.delivery_statuses || [];
+    if (!statuses.length) return '<span style="color:var(--text-3)">—</span>';
+    return statuses.map(st => `<span class="status-tag ${statusClass(st.status_key, st.label)}">${esc(st.label)}</span>`).join('<br>');
+  }
+  const label = it.goods_label || '—';
+  const clsMap = {
+    'pending': 'goods-pending',
+    'loading': 'goods-loading',
+    'shipped': 'goods-shipped',
+    'transit': 'goods-transit',
+    'released': 'goods-released',
+  };
+  const cls = clsMap[stage] || 'goods-loading';
+  return `<span class="goods-tag ${cls}">${esc(label)}</span>`;
+}
+
+function goodsStatusText(it) {
+  const stage = it.goods_stage || (it.pending ? 'pending' : 'loading');
+  if (stage === 'tail') {
+    return (it.delivery_statuses || []).map(st => st.label).join('；') || '—';
+  }
+  return it.goods_label || '—';
+}
+
+function renderTable(items) {
+  const showCustomerId = isCustomerSearch;
+  const orderNoClass = 'mono-no';
+  document.getElementById('resultCard').style.display = 'block';
+  document.getElementById('resTotal').textContent = items.length;
+  document.getElementById('orderTableWrap').style.display = '';
+  document.getElementById('resultActionBar').style.display = '';
+  renderThead(showCustomerId);
+  const tbody = document.getElementById('tbody');
+  if (!items.length) {
+    tbody.innerHTML = '<tr><td colspan="' + (showCustomerId ? 12 : 11) + '" class="empty">未找到匹配的订单记录</td></tr>';
+    return;
+  }
+  tbody.innerHTML = items.map((it, idx) => {
+    const isSel = selectedIds.has(idx);
+    const tNos = (it.transfer_no || []).length
+      ? it.transfer_no.map(t => esc(t)).join('<br>')
+      : '<span style="color:var(--text-3)">—</span>';
+    const badge = it.clearance_done
+      ? '<span class="badge badge-done">已完成</span>'
+      : '<span class="badge badge-wait">未完成</span>';
+
+    // 承运商超链接
+    let carrierHtml = '<span style="color:var(--text-3)">—</span>';
+    if ((it.carriers || []).length) {
+      carrierHtml = it.carriers.map(([name, hp]) => {
+        if (hp) return `<a class="carrier-link" href="${esc(hp)}" target="_blank" rel="noopener">${esc(name)}</a>`;
+        return esc(name);
+      }).join('、');
+    }
+
+    const cidCell = showCustomerId ? `<td class="mono-no">${esc(it.customer_id || '—')}</td>` : '';
+
+    const goodsHtml = goodsStatusCell(it);
+    const colSpan = showCustomerId ? 11 : 10;
+
+    // 品名 + 出库时间 + 线路（XY号下方灰色小字，三行）
+    const remark = it.warehouse_remark || '';
+    const remarkHtml = remark
+      ? `<div class="order-remark" title="${esc(remark)}">${esc(remark)}</div>`
+      : '';
+    const outDateText = it.out_date ? it.out_date.replace(/-/g, '/') : '未出库';
+    const outDateHtml = `<div class="order-remark order-out-date">出库：${esc(outDateText)}</div>`;
+    const routeHtml = it.route_name
+      ? `<div class="order-remark order-route">线路：${esc(it.route_name)}</div>`
+      : '';
+
+    const ownerHtml = it.owner_name
+      ? `<span class="owner-tag">${esc(it.owner_name)}</span>`
+      : '<span style="color:var(--text-3)">—</span>';
+
+    return `<tr data-idx="${idx}" class="${isSel ? 'row-selected' : ''}">
+      <td class="col-check"><input type="checkbox" ${isSel ? 'checked' : ''} onchange="toggleRow(${idx})"></td>
+      ${cidCell}
+      <td class="${orderNoClass}"><a href="#" class="order-no-link" onclick="toggleBoxDetail(${idx});return false;" title="点击查看计费重、单价和箱明细">${esc(it.order_no)}</a>${remarkHtml}${outDateHtml}${routeHtml}</td>
+      <td>${ownerHtml}</td>
+      <td>${goodsHtml}</td>
+      <td>${esc(it.eta || '—')}</td>
+      <td>${tNos}</td>
+      <td>${carrierHtml}</td>
+      <td>${badge}</td>
+      <td>${esc(it.clearance_date || '—')}</td>
+      <td><b>${esc(it.eta_warehouse || '—')}</b></td>
+      <td><button class="btn btn-ghost" style="padding:4px 10px;font-size:12px" onclick="downloadDeliveryNote('${esc(it.order_no)}')">📦 下载</button></td>
+    </tr>
+    <tr id="detail-${idx}" style="display:none" class="detail-row">
+      <td colspan="${colSpan}" style="padding:0;border:none">
+        <div class="box-detail-panel" id="panel-${idx}">
+          <div style="color:var(--text-3);padding:12px 16px">点击加载中...</div>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+  document.getElementById('chkAll').checked = false;
+  updateSelBar();
+}
+
+/* ============ 选中逻辑 ============ */
+function toggleRow(idx) {
+  if (selectedIds.has(idx)) selectedIds.delete(idx);
+  else selectedIds.add(idx);
+  const tr = document.querySelector(`tr[data-idx="${idx}"]`);
+  if (tr) tr.classList.toggle('row-selected', selectedIds.has(idx));
+  updateSelBar();
+  syncChkAll();
+}
+
+function toggleAll() {
+  const checked = document.getElementById('chkAll').checked;
+  if (checked) {
+    lastResults.forEach((_, i) => selectedIds.add(i));
+  } else {
+    selectedIds.clear();
+  }
+  renderTable(lastResults);
+  updateSelBar();
+}
+
+function invertSelection() {
+  if (!lastResults.length) { alert('暂无数据可反选'); return; }
+  const newSel = new Set();
+  lastResults.forEach((_, i) => {
+    if (!selectedIds.has(i)) newSel.add(i);
+  });
+  selectedIds = newSel;
+  renderTable(lastResults);
+  updateSelBar();
+}
+
+function syncChkAll() {
+  const all = lastResults.length;
+  document.getElementById('chkAll').checked = all > 0 && selectedIds.size === all;
+}
+
+function updateSelBar() {
+  const bar = document.getElementById('selBar');
+  document.getElementById('selCount').textContent = selectedIds.size;
+  const hasSel = selectedIds.size > 0;
+  bar.style.display = hasSel ? 'flex' : 'none';
+  if (hasSel) {
+    fetchSelBoxDetails();
+  } else {
+    document.getElementById('selTotal').style.display = 'none';
+  }
+}
+
+async function fetchSelBoxDetails() {
+  const items = getSelectedItems();
+  if (!items.length) return;
+  const numbers = items.map(it => it.order_no);
+  try {
+    const res = await fetch('/api/order/box-details', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      credentials: 'same-origin',
+      body: JSON.stringify({ numbers })
+    });
+    const data = await res.json();
+    if (data.error) {
+      document.getElementById('selTotal').style.display = 'none';
+      return;
+    }
+    document.getElementById('selTotalCw').textContent = data.total_chargeable_weight || 0;
+    document.getElementById('selTotalVol').textContent = data.total_volume || 0;
+    document.getElementById('selTotal').style.display = '';
+  } catch (e) {
+    document.getElementById('selTotal').style.display = 'none';
+  }
+}
+
+function getSelectedItems() {
+  return lastResults.filter((_, i) => selectedIds.has(i));
+}
+
+/* ============ 复制功能 ============ */
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch (e) {
+    // fallback
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  }
+}
+
+async function copyOrderNos() {
+  const items = getSelectedItems();
+  if (!items.length) { alert('请先勾选订单'); return; }
+  const text = items.map(it => it.order_no).join('\n');
+  const ok = await copyText(text);
+  alert(ok ? `已复制 ${items.length} 个订单号` : '复制失败');
+}
+
+async function copyOrderWithTransfer() {
+  const items = getSelectedItems();
+  if (!items.length) { alert('请先勾选订单'); return; }
+  const lines = [];
+  items.forEach(it => {
+    const tNos = it.transfer_no || [];
+    const statuses = it.delivery_statuses || [];
+    if (tNos.length) {
+      tNos.forEach((tno, i) => {
+        const st = statuses[i] ? statuses[i].label : '';
+        lines.push(`${it.order_no}==${tno}（${st}）`);
+      });
+    } else {
+      lines.push(`${it.order_no}`);
+    }
+  });
+  const ok = await copyText(lines.join('\n'));
+  alert(ok ? `已复制 ${items.length} 条订单+转单号` : '复制失败');
+}
+
+async function copySelectedFull() {
+  const items = getSelectedItems();
+  if (!items.length) { alert('请先勾选订单'); return; }
+  const headers = ['XY订单号','状态','ETA','尾程转单号','尾程快递服务商','清关状态','清关完成时间','预计交海外仓时间'];
+  const lines = [headers.join('\t')];
+  items.forEach(it => {
+    const tNos = (it.transfer_no || []).join(';');
+    const carriers = (it.carriers || []).map(([n,_]) => n).join('、');
+    const cls = it.clearance_done ? '已完成' : '未完成';
+    const goods = goodsStatusText(it);
+    lines.push([
+      it.order_no, goods, it.eta || '', tNos, carriers,
+      cls, it.clearance_date || '',
+      it.eta_warehouse || ''
+    ].join('\t'));
+  });
+  const ok = await copyText(lines.join('\n'));
+  alert(ok ? `已复制 ${items.length} 条完整信息` : '复制失败');
+}
+
+/* ============ 导出 ============ */
+function exportCsv() {
+  if (!lastResults.length) { alert('暂无数据可导出'); return; }
+  let csv = '\uFEFFXY订单号,状态,ETA(预计到港),尾程转单号,尾程快递服务商,清关状态,清关完成时间,预计交海外仓时间\n';
+  lastResults.forEach(it => {
+    const tNos = (it.transfer_no || []).join(';');
+    const carriers = (it.carriers || []).map(([n,_]) => n).join('、');
+    const goods = goodsStatusText(it);
+    const row = [it.order_no, goods, it.eta || '', tNos, carriers,
+      it.clearance_done ? '已完成' : '未完成', it.clearance_date || '',
+      it.eta_warehouse || ''];
+    csv += row.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',') + '\n';
+  });
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `销售订单进度_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+}
+
+/* ============ 发货单 / 装箱单下载 ============ */
+function exportDeliveryNote(numbers, filename) {
+  fetch('/api/delivery-note/export', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    credentials: 'same-origin',
+    body: JSON.stringify({ numbers, filename })
+  })
+  .then(r => {
+    if (!r.ok) {
+      return r.json().then(j => { throw new Error(j.error || '导出失败'); });
+    }
+    return r.blob();
+  })
+  .then(blob => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename + '发货单.xlsx';
+    a.click();
+    URL.revokeObjectURL(url);
+  })
+  .catch(e => alert(e.message));
+}
+
+function downloadDeliveryNote(orderNo) {
+  exportDeliveryNote([orderNo], orderNo);
+}
+
+function downloadDeliveryNoteBatch() {
+  const items = getSelectedItems();
+  if (!items.length) { alert('请先勾选订单'); return; }
+  const numbers = items.map(it => it.order_no);
+  // 批量文件名用客户ID（取第一个有 customer_id 的订单），无则用"批量"
+  const firstCid = items.find(it => it.customer_id)?.customer_id;
+  const filename = firstCid || '批量';
+  exportDeliveryNote(numbers, filename);
+}
+
+function downloadPackingList(containerNo) {
+  fetch('/api/packing-list/download', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    credentials: 'same-origin',
+    body: JSON.stringify({ container_no: containerNo })
+  })
+  .then(r => {
+    if (!r.ok) {
+      return r.json().then(j => { throw new Error(j.error || '下载失败'); });
+    }
+    return r.blob();
+  })
+  .then(blob => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = containerNo + '装箱单.xlsx';
+    a.click();
+    URL.revokeObjectURL(url);
+  })
+  .catch(e => alert(e.message));
+}
+
+/* ============ 整柜运费填写 ============ */
+async function fillContainerFreight(containerNo, customerId) {
+  let data = {};
+  try {
+    const r = await fetch('/api/container-pricing/query?container_no=' + encodeURIComponent(containerNo), {
+      credentials: 'same-origin'
+    });
+    data = await r.json();
+  } catch (e) { /* 忽略，按未填写处理 */ }
+
+  const isAdmin = currentUser && currentUser.role === 'admin';
+  const canEdit = !!data.can_edit;
+  const freightVal = data.total_freight != null ? data.total_freight : '';
+  const currencyVal = data.currency === 'EUR' ? 'EUR' : 'CNY';
+  const payTime = data.first_fill_time ? data.first_fill_time.slice(0, 10).replace(/-/g, '/') : '未填写';
+
+  let ownerSelect = '';
+  if (isAdmin && !data.owner_name && data.sales_users && data.sales_users.length) {
+    ownerSelect = `<div class="form-item"><label>指定负责人</label><select id="ownerSelect" class="form-input">
+      ${data.sales_users.map(u => `<option value="${u.id}">${esc(u.username)}</option>`).join('')}
+    </select></div>`;
+  }
+
+  let bodyHtml;
+  if (!canEdit) {
+    bodyHtml = `
+      <div style="margin-bottom:12px;font-size:13px;color:var(--text-2)">
+        <div>当前总运费：<b style="font-size:16px;color:var(--primary)">${freightVal ? (currencyVal === 'EUR' ? '€' : '¥') + freightVal : '—'}</b></div>
+        <div style="margin-top:6px">支付时间：${esc(payTime)}</div>
+        <div>负责人：${esc(data.owner_name || '—')}</div>
+      </div>
+      <div class="pricing-locked-tip">🔒 ${data.owner_name
+          ? `该柜由「${esc(data.owner_name)}」负责，你没有编辑权限`
+          : '你没有编辑权限'}${data.locked ? '（该柜已出库）' : ''}</div>`;
+  } else {
+    // v15.0.3：已出库不再卡「仅管理员」，但要把「这是出库后的修改、会留痕」说在前面。
+    // 整柜运费本来就是出库之后才填得出来的，所以这个提示多数情况都会出现。
+    const shippedTip = data.locked
+      ? `<div class="pricing-locked-tip" style="margin-bottom:12px">⚠️ 该柜已出库 —— 修改会连同原因与操作人写进审计日志</div>`
+      : '';
+    bodyHtml = `
+      ${shippedTip}
+      <div class="form-item">
+        <label>币种</label>
+        <select id="currencySelect" class="form-input" style="width:auto">
+          <option value="CNY" ${currencyVal === 'CNY' ? 'selected' : ''}>人民币 (¥)</option>
+          <option value="EUR" ${currencyVal === 'EUR' ? 'selected' : ''}>欧元 (€)</option>
+        </select>
+      </div>
+      <div class="form-item">
+        <label>总运费（一口价）</label>
+        <input type="number" id="totalFreight" class="form-input" step="0.01" min="0" value="${freightVal}" placeholder="请填写总运费">
+      </div>
+      ${ownerSelect}
+      <div class="form-item">
+        <label>修改原因（必填）</label>
+        <input type="text" id="freightReason" class="form-input" placeholder="请填写修改原因">
+      </div>`;
+  }
+
+  document.getElementById('modalRoot').innerHTML = `
+    <div class="modal-overlay">
+      <div class="modal">
+        <div class="modal-header">
+          <span class="modal-title">💰 整柜运费 · ${esc(containerNo)}</span>
+          <button class="modal-close" onclick="closeModal()">✕</button>
+        </div>
+        <div class="modal-body">
+          ${bodyHtml}
+          ${canEdit ? `<div class="text-right" style="margin-top:16px">
+            <button class="btn btn-ghost" onclick="closeModal()">取消</button>
+            <button class="btn btn-primary-solid" onclick="saveContainerFreight('${esc(containerNo)}','${esc(customerId)}')">💾 保存</button>
+          </div>` : ''}
+        </div>
+      </div>
+    </div>`;
+}
+
+async function saveContainerFreight(containerNo, customerId) {
+  const freight = document.getElementById('totalFreight').value;
+  const reason = (document.getElementById('freightReason') || {}).value || '';
+  if (!freight || freight === '') { alert('请填写总运费'); return; }
+  if (!reason.trim()) { alert('请填写修改原因'); return; }
+  const payload = {
+    container_no: containerNo,
+    customer_id: customerId,
+    total_freight: parseFloat(freight),
+    reason: reason.trim(),
+  };
+  const currencySelect = document.getElementById('currencySelect');
+  if (currencySelect) payload.currency = currencySelect.value;
+  const ownerSelect = document.getElementById('ownerSelect');
+  if (ownerSelect) payload.owner_id = parseInt(ownerSelect.value);
+  try {
+    const res = await fetch('/api/container-pricing/save', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      credentials: 'same-origin',
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (data.error) { alert(data.error); return; }
+    alert('保存成功' + (data.owner_name ? `，负责人：${data.owner_name}` : ''));
+    closeModal();
+    // 重新搜索刷新整柜卡片
+    doSearch();
+  } catch (e) {
+    alert('保存失败，请重试');
+  }
+}
+const boxDetailCache = {};  // {orderNo: data}
+
+async function toggleBoxDetail(idx) {
+  const detailRow = document.getElementById('detail-' + idx);
+  const panel = document.getElementById('panel-' + idx);
+  if (!detailRow || !panel) return;
+
+  const isHidden = detailRow.style.display === 'none';
+  if (!isHidden) {
+    detailRow.style.display = 'none';
+    return;
+  }
+
+  // 关闭其他已展开的行
+  document.querySelectorAll('.detail-row').forEach(tr => { tr.style.display = 'none'; });
+
+  detailRow.style.display = '';
+  const it = lastResults[idx];
+  const orderNo = it.order_no;
+  const customerId = it.customer_id || '';
+
+  panel.innerHTML = '<div style="color:var(--text-3);padding:12px 16px">加载中...</div>';
+
+  try {
+    // 并行请求：箱明细（自动算计费重/立方数） + 定价（单价/负责人/权限/审计）
+    const [boxRes, priceRes] = await Promise.all([
+      fetch('/api/order/box-details', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        credentials: 'same-origin',
+        body: JSON.stringify({ numbers: [orderNo] })
+      }),
+      fetch('/api/pricing/query?order_no=' + encodeURIComponent(orderNo) + '&customer_id=' + encodeURIComponent(customerId), {
+        credentials: 'same-origin'
+      })
+    ]);
+    const boxData = await boxRes.json();
+    const priceData = await priceRes.json();
+    if (boxData.error) {
+      panel.innerHTML = `<div style="color:var(--warn);padding:12px 16px">${esc(boxData.error)}</div>`;
+      return;
+    }
+    const boxItem = (boxData.items || [])[0];
+    if (!boxItem) {
+      panel.innerHTML = '<div style="color:var(--warn);padding:12px 16px">未找到分箱明细</div>';
+      return;
+    }
+    renderBoxDetail(panel, boxItem, priceData || {}, orderNo, customerId);
+  } catch (e) {
+    console.error('toggleBoxDetail error:', e);
+    panel.innerHTML = `<div style="color:var(--warn);padding:12px 16px">加载失败：${esc(e.message || '未知错误')}，请重试</div>`;
+  }
+}
+
+function renderBoxDetail(panel, boxItem, price, orderNo, customerId) {
+  const boxes = boxItem.boxes || [];
+  const incomplete = boxItem.incomplete;
+
+  // 计费重/立方数：优先用已保存值，否则用自动计算值
+  const cw = (price.chargeable_weight != null && price.chargeable_weight !== '')
+    ? price.chargeable_weight : boxItem.chargeable_weight;
+  const vol = (price.total_volume != null && price.total_volume !== '')
+    ? price.total_volume : boxItem.total_volume;
+  const canEditPrice = !!price.can_edit_price;
+  const canEditCwVol = !!price.can_edit_cw_vol;
+  const locked = !!price.locked;
+
+  // 首次填写时间（只显示日期）
+  const firstFill = price.first_fill_time
+    ? price.first_fill_time.slice(0, 10).replace(/-/g, '/')
+    : '未填写';
+
+  let html = '<div class="box-detail-summary">';
+  html += `<div class="bd-item"><span class="bd-label">总箱数</span><span class="bd-value">${boxes.length}</span></div>`;
+  html += `<div class="bd-item"><span class="bd-label">负责人</span><span class="bd-value">${esc(price.owner_name || '未认领')}</span></div>`;
+  html += '</div>';
+
+  // 定价编辑区（放在货物信息上面）
+  html += `<div class="pricing-block">
+    <div class="pb-title">💰 单价与运费</div>`;
+  if (!canEditPrice && !canEditCwVol) {
+    const tip = locked
+      ? '该订单已出库，仅管理员可修改计费重和立方数；负责人仍可修改单价'
+      : (price.owner_name ? `该客户由「${esc(price.owner_name)}」负责，你没有编辑权限` : '');
+    if (price.price_value != null) {
+      // 负责人/管理员可见单价，但不可编辑（如已出库且不是负责人）
+      html += `<div class="pricing-row">
+        <div class="pricing-field"><label>单价</label><input type="text" value="${esc(formatPrice(price))}" disabled></div>
+        <div class="pricing-field"><label>计费重 (kg)</label><input type="text" value="${esc(cw)}" disabled></div>
+        <div class="pricing-field"><label>总立方数 (m³)</label><input type="text" value="${esc(vol)}" disabled></div>
+        <div class="pricing-field"><label>运费</label><div class="freight-display">${price.freight != null ? '¥' + price.freight : '—'}</div></div>
+        <div class="pricing-field"><label>减免费用</label><input type="text" value="${price.discount != null ? '¥' + price.discount : '—'}" disabled></div>
+        <div class="pricing-field"><label>附加费</label><input type="text" value="${price.surcharge != null ? '¥' + price.surcharge : '—'}" disabled></div>
+        <div class="pricing-field"><label>最终金额</label><div class="freight-display final-amount">${price.final_amount != null ? '¥' + price.final_amount : '—'}</div></div>
+        <div class="pricing-field"><label>支付时间</label><div class="freight-display" style="font-size:13px">${esc(firstFill)}</div></div>
+      </div>`;
+    }
+    if (tip) html += `<div class="pricing-locked-tip">🔒 ${esc(tip)}</div>`;
+  } else {
+    html += renderPricingEdit(price, cw, vol, orderNo, customerId, firstFill, canEditPrice, canEditCwVol);
+  }
+  html += '</div>';
+
+  // 货物信息（箱明细，放在单价与运费下面）
+  if (boxes.length) {
+    html += '<table class="box-detail-table">';
+    html += '<thead><tr><th>箱号</th><th>长×宽×高 (cm)</th><th>实重 (kg)</th><th>体积重 (kg)</th></tr></thead><tbody>';
+    boxes.forEach(b => {
+      const dims = (b.length && b.width && b.height)
+        ? `${b.length}×${b.width}×${b.height}`
+        : '<span style="color:var(--text-3)">—</span>';
+      const volW = b.volume_weight != null ? b.volume_weight : '<span style="color:var(--text-3)">—</span>';
+      html += `<tr>
+        <td class="num">${esc(b.box_no)}</td>
+        <td class="num">${dims}</td>
+        <td class="num">${b.weight}</td>
+        <td class="num">${volW}</td>
+      </tr>`;
+    });
+    html += '</tbody></table>';
+  }
+
+  if (incomplete) {
+    html += '<div class="box-detail-incomplete">⚠️ 该订单缺少部分分箱尺寸明细，体积重未计入计费重。</div>';
+  }
+
+  // 修改历史（仅管理员，price.logs 存在时）
+  if (price.logs && price.logs.length) {
+    html += '<div class="pricing-log"><div class="pb-title" style="margin-top:12px">📋 修改历史</div><table>';
+    html += '<thead><tr><th>时间</th><th>字段</th><th>改前</th><th>改后</th><th>操作人</th><th>原因</th></tr></thead><tbody>';
+    price.logs.forEach(l => {
+      const fieldLabel = {chargeable_weight:'计费重', total_volume:'立方数', price_value:'单价', price_type:'计价方式', discount:'减免费用', surcharge:'附加费'}[l.field] || l.field;
+      html += `<tr>
+        <td>${esc(l.created_at || '')}</td>
+        <td>${esc(fieldLabel)}</td>
+        <td>${esc(l.old_value ?? '')}</td>
+        <td>${esc(l.new_value ?? '')}</td>
+        <td>${esc(l.operator_name || '')}</td>
+        <td>${esc(l.reason || '')}</td>
+      </tr>`;
+    });
+    html += '</tbody></table></div>';
+  }
+
+  panel.innerHTML = html;
+
+  // 绑定定价输入实时算运费
+  if (canEditPrice || canEditCwVol) {
+    const calc = () => {
+      const pt = document.getElementById('priceType').value;
+      const pv = parseFloat(document.getElementById('priceValue').value) || 0;
+      const cwv = parseFloat(document.getElementById('cwInput').value) || 0;
+      const volv = parseFloat(document.getElementById('volInput').value) || 0;
+      const discount = parseFloat(document.getElementById('discountInput').value) || 0;
+      const surcharge = parseFloat(document.getElementById('surchargeInput').value) || 0;
+      const base = pt === 'kg' ? cwv : volv;
+      const freight = pv * base;
+      const r2 = n => Math.round(n * 100) / 100;
+      document.getElementById('freightOut').textContent = '¥' + r2(freight);
+      document.getElementById('finalOut').textContent = '¥' + r2(freight - discount + surcharge);
+    };
+    ['priceType','priceValue','cwInput','volInput','discountInput','surchargeInput'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('input', calc);
+    });
+  }
+}
+
+function formatPrice(p) {
+  if (p.price_type === 'kg') return p.price_value + ' 元/kg';
+  if (p.price_type === 'cbm') return p.price_value + ' 元/立方';
+  // 下拉补齐 fixed / first_extra 之后这两种类型在门户里也能看到了，
+  // 原来只兜底成裸数字，5000 看不出是总价还是单价，这里补上口径。
+  if (p.price_type === 'fixed') return p.price_value != null ? p.price_value + ' 元（固定总价）' : '';
+  if (p.price_type === 'first_extra') {
+    const fw = p.first_weight_price, aw = p.additional_weight_price;
+    if (fw == null && aw == null) return '';
+    return '首重 ' + (fw == null ? '—' : fw) + ' 元 + 续重 ' + (aw == null ? '—' : aw) + ' 元/kg';
+  }
+  return p.price_value != null ? String(p.price_value) : '';
+}
+
+function renderPricingEdit(price, cw, vol, orderNo, customerId, firstFill, canEditPrice, canEditCwVol) {
+  const isAdmin = (currentUser && currentUser.role === 'admin');
+  const discountVal = price.discount != null ? price.discount : '';
+  const surchargeVal = price.surcharge != null ? price.surcharge : '';
+  const priceDisabled = canEditPrice ? '' : ' disabled';
+  const cwVolDisabled = canEditCwVol ? '' : ' disabled';
+  let html = '<div class="pricing-row">';
+  // ⚠️ 下拉必须覆盖 _freight 支持的**全部**计价方式。
+  // 历史上这里只有 kg/cbm 两项，于是一条 price_type='fixed'（固定总价）或
+  // 'first_extra'（首重+续重）的记录进到这个表单时，浏览器自动选中第一个 option（kg），
+  // 保存时原样回写 —— 5000 元固定总价被算成「5000 元/kg × 计费重」，报价放大十几倍。
+  html += `<div class="pricing-field"><label>计价方式</label><select id="priceType"${priceDisabled}>
+    <option value="kg" ${price.price_type === 'kg' ? 'selected' : ''}>元/kg</option>
+    <option value="cbm" ${price.price_type === 'cbm' ? 'selected' : ''}>元/立方</option>
+    <option value="fixed" ${price.price_type === 'fixed' ? 'selected' : ''}>固定总价（元）</option>
+    <option value="first_extra" ${price.price_type === 'first_extra' ? 'selected' : ''}>首重+续重（空运）</option>
+  </select></div>`;
+  html += `<div class="pricing-field"><label>单价</label><input type="number" id="priceValue" step="0.01" value="${price.price_value != null ? price.price_value : ''}"${priceDisabled}></div>`;
+  html += `<div class="pricing-field"><label>计费重 (kg)</label><input type="number" id="cwInput" step="0.1" value="${cw != null ? cw : ''}"${cwVolDisabled}></div>`;
+  html += `<div class="pricing-field"><label>总立方数 (m³)</label><input type="number" id="volInput" step="0.001" value="${vol != null ? vol : ''}"${cwVolDisabled}></div>`;
+  html += '</div>';
+
+  // 减免费用 / 附加费 / 运费 / 最终金额
+  html += '<div class="pricing-row" style="margin-top:10px">';
+  html += `<div class="pricing-field"><label>减免费用 (元)</label><input type="number" id="discountInput" step="0.01" min="0" value="${discountVal}"${priceDisabled}></div>`;
+  html += `<div class="pricing-field"><label>附加费 (元)</label><input type="number" id="surchargeInput" step="0.01" min="0" value="${surchargeVal}"${priceDisabled}></div>`;
+  html += `<div class="pricing-field"><label>运费</label><div class="freight-display" id="freightOut" style="color:var(--text-3);font-size:13px">${price.freight != null ? '¥' + price.freight : '—'}</div></div>`;
+  html += `<div class="pricing-field"><label>最终金额</label><div class="freight-display final-amount" id="finalOut">${price.final_amount != null ? '¥' + price.final_amount : '—'}</div></div>`;
+  html += `<div class="pricing-field"><label>支付时间</label><div class="freight-display" style="font-size:13px">${esc(firstFill || '未填写')}</div></div>`;
+  html += '</div>';
+
+  // 管理员给未认领客户填单价时，指定销售负责人
+  let ownerSelect = '';
+  if (isAdmin && !price.owner_name && price.sales_users && price.sales_users.length) {
+    ownerSelect = `<div class="pricing-field"><label>指定负责人</label><select id="ownerSelect">
+      ${price.sales_users.map(u => `<option value="${u.id}">${esc(u.username)}</option>`).join('')}
+    </select></div>`;
+  }
+
+  html += '<div class="pricing-row" style="margin-top:10px">';
+  html += ownerSelect;
+  html += `<div class="pricing-field pricing-reason"><label>修改原因（必填）</label><input type="text" id="priceReason" placeholder="请填写修改原因"></div>`;
+  html += `<div class="pricing-field"><label>&nbsp;</label><button class="btn btn-primary-solid" style="padding:6px 14px" onclick="savePricing('${esc(orderNo)}','${esc(customerId)}')">💾 保存</button></div>`;
+  html += '</div>';
+  return html;
+}
+
+async function savePricing(orderNo, customerId) {
+  const reason = (document.getElementById('priceReason') || {}).value || '';
+  if (!reason.trim()) { alert('请填写修改原因'); return; }
+  const payload = {
+    order_no: orderNo,
+    customer_id: customerId,
+    reason: reason.trim(),
+    price_type: document.getElementById('priceType').value,
+    price_value: document.getElementById('priceValue').value === '' ? null : parseFloat(document.getElementById('priceValue').value),
+    chargeable_weight: document.getElementById('cwInput').value === '' ? null : parseFloat(document.getElementById('cwInput').value),
+    total_volume: document.getElementById('volInput').value === '' ? null : parseFloat(document.getElementById('volInput').value),
+    discount: document.getElementById('discountInput').value === '' ? null : parseFloat(document.getElementById('discountInput').value),
+    surcharge: document.getElementById('surchargeInput').value === '' ? null : parseFloat(document.getElementById('surchargeInput').value),
+  };
+  const ownerSelect = document.getElementById('ownerSelect');
+  if (ownerSelect) payload.owner_id = parseInt(ownerSelect.value);
+
+  try {
+    const res = await fetch('/api/pricing/save', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      credentials: 'same-origin',
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (data.error) { alert(data.error); return; }
+    alert('保存成功' + (data.owner_name ? `，负责人：${data.owner_name}` : ''));
+    // 刷新当前展开面板 + 表格负责人列
+    location.reload();
+  } catch (e) {
+    alert('保存失败，请重试');
+  }
+}
+
+/* ============ 账号管理（仅管理员） ============ */
+function showUserModal() {
+  document.getElementById('modalRoot').innerHTML = `
+    <div class="modal-overlay">
+      <div class="modal modal-users">
+        <div class="modal-header">
+          <span class="modal-title">👥 销售账号管理</span>
+          <button class="modal-close" onclick="closeModal()">✕</button>
+        </div>
+        <div class="modal-body">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;gap:12px">
+            <span style="font-size:13px;color:var(--text-2)">新增销售账号 / 重置用户名密码 / 标记离职 / 移交订单 / 删除账号</span>
+            <button class="btn btn-primary-solid" style="padding:6px 14px;font-size:13px;white-space:nowrap" onclick="showAddForm()">＋ 新建账号</button>
+          </div>
+          <div style="font-size:12px;color:var(--text-3);margin:-8px 0 12px;line-height:1.6">
+            销售离职：点「标记离职」—— 账号立即不能登录，TA 名下的订单任何销售都可以接手（填单价 / 改价 / 上传截图）；
+            需要整批交接给某位同事时点「移交」，在弹出的对话框里选接手人。名下还有订单的账号不允许直接删除。
+          </div>
+          <div id="addForm" style="display:none;background:var(--bg-soft);padding:14px;border-radius:8px;margin-bottom:16px">
+            <div style="font-weight:600;margin-bottom:10px;font-size:13px">新增账号（用户名即销售全名）</div>
+            <div class="grid-2 mb">
+              <input id="newUsername" class="form-input" placeholder="销售全名（如 张三）">
+              <input id="newPassword" class="form-input" placeholder="初始密码">
+            </div>
+            <div class="grid-2 mb">
+              <select id="newRole" class="form-input">
+                <option value="sales" selected>销售账号</option>
+                <option value="admin">管理员</option>
+              </select>
+            </div>
+            <div class="text-right">
+              <button class="btn btn-ghost" onclick="hideAddForm()">取消</button>
+              <button class="btn btn-primary-solid" onclick="submitAdd()">保存</button>
+            </div>
+          </div>
+          <table class="users-table">
+            <thead><tr><th>用户名（全名）</th><th>角色</th><th>状态</th><th>名下归属</th><th>创建时间</th><th style="text-align:right">操作</th></tr></thead>
+            <tbody id="userTbody"><tr><td colspan="6" class="empty">加载中...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>`;
+  loadUsers();
+}
+
+function closeModal() { document.getElementById('modalRoot').innerHTML = ''; }
+function showAddForm() { document.getElementById('addForm').style.display = 'block'; }
+function hideAddForm() { document.getElementById('addForm').style.display = 'none'; }
+
+let _userList = [];   // 最近一次 /api/admin/users 结果（移交时选接手人用）
+
+function loadUsers() {
+  fetch('/api/admin/users', { credentials: 'same-origin' }).then(r => r.json()).then(list => {
+    const tb = document.getElementById('userTbody');
+    if (!Array.isArray(list) || !list.length) {
+      tb.innerHTML = '<tr><td colspan="6" class="empty">暂无账号</td></tr>';
+      return;
+    }
+    _userList = list;
+    tb.innerHTML = list.map(u => {
+      const roleName = u.role === 'admin' ? '管理员' : '销售';
+      const resigned = u.status === 'resigned';
+      // v14.5.16：状态 + 名下订单数。离职账号名下的单任何销售可接手；也可整批移交。
+      const statusHtml = resigned
+        ? `<span class="badge" style="background:var(--bg-soft);color:var(--danger);border:1px dashed var(--danger)" title="离职时间：${esc(u.resigned_at || '')}">已离职</span>`
+        : '<span class="badge badge-done">在职</span>';
+      const ownedParts = [];
+      if (u.owned_orders) ownedParts.push(`${u.owned_orders} 单${u.owned_pending ? `（待支付 ${u.owned_pending}）` : ''}`);
+      if (u.owned_containers) ownedParts.push(`${u.owned_containers} 柜`);
+      if (u.owned_customers) ownedParts.push(`${u.owned_customers} 个客户`);
+      const owned = ownedParts.length ? ownedParts.join(' · ') : '<span style="color:var(--text-3)">—</span>';
+      const hasOwnership = (u.owned_orders || 0) + (u.owned_containers || 0) + (u.owned_customers || 0) > 0;
+      const isSelf = currentUser && currentUser.user_id === u.id;
+      const btn = (label, fn, color) => `<button class="btn btn-ghost"${color ? ` style="color:${color}"` : ''} onclick="${fn}">${label}</button>`;
+      let actions = btn('重置账号', `resetAccount(${u.id},'${esc(u.username)}')`);
+      if (!isSelf) {
+        actions += resigned
+          ? btn('恢复在职', `setUserStatus(${u.id},'${esc(u.username)}','active')`)
+          : btn('标记离职', `setUserStatus(${u.id},'${esc(u.username)}','resigned')`, 'var(--warn)');
+      }
+      if (hasOwnership) actions += btn('移交', `showTransfer(${u.id},'${esc(u.username)}')`);
+      if (u.role !== 'admin' && !hasOwnership) actions += btn('删除', `delUser(${u.id},'${esc(u.username)}')`, 'var(--danger)');
+      // 创建时间只显示日期，完整时间放 title（省一列宽度，弹窗不再需要横向滚动）
+      const created = String(u.created_at || '');
+      return `<tr>
+        <td class="col-name"><b>${esc(u.username)}</b></td>
+        <td>${roleName}</td>
+        <td>${statusHtml}</td>
+        <td class="col-owned">${owned}</td>
+        <td class="col-time" title="${esc(created)}">${esc(created.slice(0, 10) || '—')}</td>
+        <td class="col-actions"><span class="actions">${actions}</span></td>
+      </tr>`;
+    }).join('');
+  });
+}
+
+/* v14.5.16：标记离职 / 恢复在职 */
+function setUserStatus(id, name, status) {
+  const tip = status === 'resigned'
+    ? `确定把 [${name}] 标记为离职？\n\n· 该账号立即不能登录\n· TA 名下的订单任何销售都可以接手（填单价 / 改价 / 上传截图）\n· 订单、价格、收款记录全部保留；需要时可再「移交」或「恢复在职」`
+    : `确定恢复 [${name}] 为在职？恢复后 TA 名下未被接手的订单重新只有 TA（和管理员）能操作。`;
+  if (!confirm(tip)) return;
+  fetch(`/api/admin/users/${id}`, {
+    method: 'PUT', headers: {'Content-Type':'application/json'}, credentials: 'same-origin',
+    body: JSON.stringify({ status })
+  }).then(r => r.json()).then(res => {
+    alert(res.error || (status === 'resigned' ? '已标记离职' : '已恢复在职'));
+    loadUsers();
+  });
+}
+
+/* v14.5.16：把某账号名下的订单 / 整柜 / 客户整批移交给另一位在职销售。
+   点列表里的「移交」→ 在账号管理弹窗之上再弹一层对话框（#modalRoot2），
+   对话框里实时拉取该账号名下归属数量、选接手人（只列在职销售）、填原因后提交。 */
+function closeTransfer() { document.getElementById('modalRoot2').innerHTML = ''; }
+
+function showTransfer(id, name) {
+  const root = document.getElementById('modalRoot2');
+  const src = _userList.find(u => u.id === id) || {};
+  const srcStatus = src.status === 'resigned' ? '<span class="badge" style="background:var(--bg-soft);color:var(--danger);border:1px dashed var(--danger)">已离职</span>' : '<span class="badge badge-done">在职</span>';
+  root.innerHTML = `
+    <div class="modal-overlay modal-overlay-2" onclick="if(event.target===this)closeTransfer()">
+      <div class="modal" style="width:560px">
+        <div class="modal-header">
+          <span class="modal-title">🔁 移交负责归属 · ${esc(name)} ${srcStatus}</span>
+          <button class="modal-close" onclick="closeTransfer()">✕</button>
+        </div>
+        <div class="modal-body" id="transferBody">
+          <div class="transfer-summary" id="transferSummary">
+            <div class="ts-card"><div class="ts-num">…</div><div class="ts-label">订单</div></div>
+            <div class="ts-card"><div class="ts-num">…</div><div class="ts-label">其中待支付</div></div>
+            <div class="ts-card"><div class="ts-num">…</div><div class="ts-label">整柜</div></div>
+            <div class="ts-card"><div class="ts-num">…</div><div class="ts-label">客户</div></div>
+          </div>
+          <div class="form-item mb">
+            <label>接手人（只列在职销售）<span style="color:var(--danger)"> *</span></label>
+            <select id="transferTo" class="form-input" onchange="onTransferTargetChange()"><option value="">加载中…</option></select>
+          </div>
+          <div class="form-item mb">
+            <label>移交原因（选填）</label>
+            <input id="transferReason" class="form-input" placeholder="如：离职交接 / 区域调整" maxlength="100">
+          </div>
+          <div style="font-size:12px;color:var(--text-3);line-height:1.7;margin-bottom:12px">
+            · 移交后这些订单只有接手人（和管理员）能看价格、改价、传截图；<br>
+            · 整柜运费归属与客户归属一并移交；每一单都写一条「负责人变更」记录，可在修改历史里追溯；<br>
+            · <span style="color:var(--danger)">移交不可自动撤回</span>，确有必要时只能反向再移交一次。
+          </div>
+          <div class="error-tip" id="transferErr"></div>
+          <div class="text-right">
+            <button class="btn btn-ghost" onclick="closeTransfer()">取消</button>
+            <button class="btn btn-primary-solid" id="transferSubmit" disabled onclick="submitTransfer(${id},'${esc(name)}')">确认移交</button>
+          </div>
+        </div>
+      </div>
+    </div>`;
+
+  // 1) 实时取名下归属数量（列表里的数字可能已经过时，比如刚有人接手了几单）
+  fetch(`/api/admin/users/${id}/ownership`, { credentials: 'same-origin' }).then(r => r.json()).then(o => {
+    const sum = document.getElementById('transferSummary');
+    if (!sum) return;
+    if (o.error) { sum.innerHTML = `<div class="ts-card" style="grid-column:1/-1;color:var(--danger)">${esc(o.error)}</div>`; return; }
+    const card = (n, label) => `<div class="ts-card"><div class="ts-num" style="color:${n ? 'var(--text)' : 'var(--text-3)'}">${n || 0}</div><div class="ts-label">${label}</div></div>`;
+    sum.innerHTML = card(o.orders, '订单') + card(o.pending, '其中待支付') + card(o.containers, '整柜') + card(o.customers, '客户');
+    const total = (o.orders || 0) + (o.containers || 0) + (o.customers || 0);
+    if (!total) {
+      const err = document.getElementById('transferErr');
+      if (err) err.textContent = '该账号名下已没有任何归属，无需移交。';
+      const btn = document.getElementById('transferSubmit');
+      if (btn) btn.disabled = true;
+      const sel = document.getElementById('transferTo');
+      if (sel) sel.disabled = true;
+    }
+  }).catch(() => {});
+
+  // 2) 接手人候选：重新拉一次账号列表，只留在职销售、排除自己；带上各人当前负责单数，便于分配均衡
+  fetch('/api/admin/users', { credentials: 'same-origin' }).then(r => r.json()).then(list => {
+    const sel = document.getElementById('transferTo');
+    if (!sel || !Array.isArray(list)) return;
+    _userList = list;
+    const targets = list.filter(u => u.id !== id && u.status !== 'resigned' && u.role === 'sales');
+    if (!targets.length) {
+      sel.innerHTML = '<option value="">没有可接手的在职销售账号</option>';
+      sel.disabled = true;
+      const err = document.getElementById('transferErr');
+      if (err) err.textContent = '请先新建或恢复一个在职销售账号，再做移交。';
+      return;
+    }
+    sel.innerHTML = '<option value="">请选择接手的销售…</option>' + targets.map(u =>
+      `<option value="${u.id}">${esc(u.username)}（当前 ${u.owned_orders || 0} 单）</option>`).join('');
+    sel.disabled = false;
+  }).catch(() => {
+    const err = document.getElementById('transferErr');
+    if (err) err.textContent = '加载账号列表失败，请关闭后重试';
+  });
+}
+
+function onTransferTargetChange() {
+  const sel = document.getElementById('transferTo');
+  const btn = document.getElementById('transferSubmit');
+  const err = document.getElementById('transferErr');
+  if (btn) btn.disabled = !(sel && sel.value);
+  if (err && sel && sel.value) err.textContent = '';
+}
+
+function submitTransfer(id, name) {
+  const sel = document.getElementById('transferTo');
+  const btn = document.getElementById('transferSubmit');
+  const err = document.getElementById('transferErr');
+  const to = sel ? sel.value : '';
+  const toName = sel && sel.selectedOptions[0] ? sel.selectedOptions[0].textContent.replace(/（当前.*$/, '') : '';
+  const reason = (document.getElementById('transferReason').value || '').trim();
+  if (!to) { if (err) err.textContent = '请选择接手的销售'; return; }
+  if (!confirm(`确定把 [${name}] 名下的全部订单 / 整柜 / 客户移交给 [${toName}]？\n此操作会逐单留痕，不可自动撤回。`)) return;
+  if (btn) { btn.disabled = true; btn.textContent = '移交中…'; }
+  fetch(`/api/admin/users/${id}/transfer`, {
+    method: 'POST', headers: {'Content-Type':'application/json'}, credentials: 'same-origin',
+    body: JSON.stringify({ to_user_id: parseInt(to), reason })
+  }).then(r => r.json()).then(res => {
+    if (res.error) {
+      if (err) err.textContent = res.error;
+      if (btn) { btn.disabled = false; btn.textContent = '确认移交'; }
+      return;
+    }
+    closeTransfer();
+    alert(`已移交：${res.orders} 单 · ${res.containers} 柜 · ${res.customers} 个客户 → ${res.to}`);
+    loadUsers();
+  }).catch(() => {
+    if (err) err.textContent = '移交失败，请稍后重试';
+    if (btn) { btn.disabled = false; btn.textContent = '确认移交'; }
+  });
+}
+
+function submitAdd() {
+  const username = document.getElementById('newUsername').value.trim();
+  const password = document.getElementById('newPassword').value.trim();
+  const role = document.getElementById('newRole').value;
+  if (!username || !password) { alert('用户名和密码不能为空'); return; }
+  fetch('/api/admin/users', {
+    method: 'POST', headers: {'Content-Type':'application/json'}, credentials: 'same-origin',
+    body: JSON.stringify({ username, password, role, nickname: username })
+  }).then(r => r.json()).then(res => {
+    if (res.error) { alert(res.error); return; }
+    alert('账号创建成功');
+    hideAddForm();
+    loadUsers();
+  });
+}
+
+function resetAccount(id, name) {
+  const newName = prompt(`账号 [${name}] 的新用户名（销售全名）：`, name);
+  if (newName === null) return;
+  if (!newName || !newName.trim()) { alert('用户名不能为空'); return; }
+  const pwd = prompt('新密码（留空则不修改密码）：');
+  if (pwd === null) return;
+  const payload = { username: newName.trim() };
+  if (pwd && pwd.trim()) payload.password = pwd.trim();
+  fetch(`/api/admin/users/${id}`, {
+    method: 'PUT', headers: {'Content-Type':'application/json'}, credentials: 'same-origin',
+    body: JSON.stringify(payload)
+  }).then(r => r.json()).then(res => {
+    alert(res.error || '账号已重置');
+    loadUsers();
+  });
+}
+
+function delUser(id, name) {
+  if (!confirm(`确定删除账号 [${name}]？\n（名下还有订单的账号后端会拒绝删除：请先「移交」或改用「标记离职」）`)) return;
+  fetch(`/api/admin/users/${id}`, { method: 'DELETE', credentials: 'same-origin' })
+    .then(r => r.json()).then(res => {
+      alert(res.error || '账号已删除');
+      loadUsers();
+    });
+}
+</script>
+</body>
+</html>

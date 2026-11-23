@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<script src="mock-data.js"></script>
+<script src="mock-api.js"></script>
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>虾远国际 · 物流订单查询系统</title>
+<link rel="stylesheet" href="style.css?v=1789200007">
+<link rel="stylesheet" href="tms-shell.css?v=20261102">
+<script src="tms-shell.js?v=2026110401" defer></script>
+</head>
+<body class="tms-shell">
+<div class="app">
+
+  <!-- ========== 顶部导航 ========== -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-text">
+        <div class="brand-sub">物流订单查询</div>
+      </div>
+    </div>
+
+    <div class="search-box">
+      <svg class="search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="globalSearch" type="text" placeholder="搜索柜号 / 提单号 / 订单号 / 转单号 / 客户姓名…" autocomplete="off">
+      <button class="btn btn-ghost batch-search-btn" id="btnBatchSearch" title="多项精确搜索" onclick="showBatchSearchModal()" style="padding:4px 8px;font-size:12px;margin-right:4px">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+      </button>
+      <button class="btn btn-ghost" id="searchClear" hidden>✕</button>
+    </div>
+
+    <div class="top-actions">
+      <span id="topUser" style="font-size:12px;color:var(--text-3);margin-right:8px"></span>
+      <button class="btn btn-ghost" id="btnLogout" title="退出登录" style="font-size:12px;margin-right:6px">🚪 退出</button>
+      <button class="btn btn-ghost" id="themeToggle" title="切换深浅色">🌙</button>
+      <button class="btn btn-ghost" id="btnSettings" title="17TRACK 自动查询设置">⚙️ 设置</button>
+      <button class="btn btn-primary" id="btnImport">📥 导入Excel</button>
+      <button class="btn btn-primary-solid" id="btnNewContainer">＋ 新建柜子</button>
+    </div>
+  </header>
+
+  <!-- ========== 统计条 ========== -->
+  <section class="stats" id="statsRow"></section>
+
+  <!-- ========== 主内容区 ========== -->
+  <main id="view">
+    <!-- 视图1：总览（JS 渲染） -->
+    <section id="viewDashboard" class="view"></section>
+    <!-- 视图2：柜子详情（JS 渲染） -->
+    <section id="viewDetail" class="view" hidden></section>
+    <!-- 视图3：搜索结果 -->
+    <section id="viewSearch" class="view" hidden></section>
+  </main>
+
+</div>
+
+<!-- ========== 弹窗容器 ========== -->
+<div id="modalRoot"></div>
+
+<!-- 提示 Toast -->
+<div id="toast"></div>
+
+<script src="app.js?v=truck-location-20261110"></script>
+
+  <!-- 路线选择弹窗（订单导入后未绑定轨迹模板时） -->
+  <div id="routeSelectModal" class="modal" style="display:none;">
+    <div class="modal-overlay" onclick="hideRouteSelect()"></div>
+    <div class="modal-box" style="max-width:380px;">
+      <h3 style="margin:0 0 4px 0; font-size:16px; font-weight:600;">选择路线类型</h3>
+      <p id="routeSelectInfo" style="font-size:13px;color:var(--text-3);margin-bottom:4px;"></p>
+      <p style="font-size:11px;color:var(--warn);margin-bottom:12px;">以下订单尚未绑定轨迹模板，请选择路线后自动匹配</p>
+      <div style="max-height:120px;overflow-y:auto;margin-bottom:12px;font-size:12px;color:var(--text-3);line-height:1.6;" id="routeSelectOrderList"></div>
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <button class="btn route-chip" onclick="doRouteSelect('sea')">🚢 海运</button>
+        <button class="btn route-chip" onclick="doRouteSelect('rail')">🚂 铁路</button>
+        <button class="btn route-chip" onclick="doRouteSelect('air')">✈️ 空运</button>
+        <button class="btn route-chip" onclick="doRouteSelect('truck')">🚛 卡航</button>
+      </div>
+      <div style="text-align:right; margin-top:10px;">
+        <button class="btn btn-ghost" onclick="hideRouteSelect()">稍后处理</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
