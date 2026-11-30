@@ -75,8 +75,6 @@
       el('button', {type:'button', class:'button primary', disabled:!idle, onclick:() => openPack().catch(error => notice(error.message))}, '集包…'),
       el('button', {type:'button', class:'button secondary', disabled:!idle, onclick:() => runParcel('refresh', parcels, () => ({orderIds:parcels.map(idOf)}))}, '刷新海鸥状态')) : null;
     panel.replaceChildren(controls, parcelControls,
-      el('p', {class:'small muted'}, '仅处理当前可见范围内勾选的预报，每票独立提交；不会合并多票。批量入库每箱固定 1 kg、1 × 1 × 1 cm、货位 1，仅为占位，绝不是实测；原始预报保留，不自动集包。集包须另外点击，全部箱件已入库才提交。'),
-      anyParcel ? el('p', {class:'small muted'}, '包裹预报（OMS 手动预报 / Excel 批量预报，按快递单号）走海鸥后台接口，员工逐步点：先「预报到海鸥」（海鸥里新增了这票包裹才是真正预报），到货后「入库」填实重和货位，再勾选同一海鸥ID、同运输线路、同收件地址的几票「集包」生成海鸥订单。每一步结果都回写到这票预报；结果不明时请「刷新海鸥状态」，系统不会自动重发。') : null,
       el('p', {class:'message', role:'status', 'aria-live':'polite', hidden:!message}, message));
     if (results.length && action.startsWith('parcel-')) {
       panel.append(el('p', {class:'small haiou-batch-progress', role:'status', 'aria-live':'polite'},

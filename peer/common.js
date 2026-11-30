@@ -128,6 +128,9 @@
         ['入库仓', order.warehouse],
         ['品名合计', order.product],
         ['申报价值', order.packageValue ?? ''],
+        ['报关人', order.declarant],
+        ['报关人证件号', order.declarantId],
+        ['报关人电话', order.declarantPhone],
         ['收件人名称', order.recipient],
         ['收件人公司', order.recipientCompany],
         ['收件人电话', order.phone],
@@ -174,6 +177,17 @@
       ['入库时间', P.date(p.inStorageAt)], ['集包时间', P.date(p.packedAt)]
     ];
     section.append(P.kv(rows));
+    if (staff && Array.isArray(p.packages) && p.packages.length) {
+      section.append(P.table(['海鸥包裹', '海鸥ID', '状态', '入库重量 kg', '长 × 宽 × 高 cm', '货位'],
+        p.packages.map(k => P.el('tr', {},
+          P.el('td', {}, k.boxNo || '—'),
+          P.el('td', {}, k.id || '—'),
+          P.el('td', {}, k.statusName || '—'),
+          P.el('td', {}, k.inStorageWeight === null || k.inStorageWeight === undefined ? '—' : P.number(k.inStorageWeight)),
+          P.el('td', {}, [k.length, k.width, k.height].map(P.number).join(' × ')),
+          P.el('td', {}, k.location || '—')
+        ))));
+    }
     if (staff && p.reason) section.append(P.el('p', { class: 'message error' }, p.reason));
     return section;
   };

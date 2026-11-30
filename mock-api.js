@@ -12,13 +12,144 @@
     user: {
       id: 1,
       company_id: 1,
-      company_name: '德威国际物流',
+      company_name: '某国际国际物流',
       display_name: '陈先生',
       username: 'admin',
       username_display: 'admin'
     },
     csrf_token: 'proto-csrf-token'
   };
+
+  /* ---------- 同行预报与集包（/peer/staff）演示数据：10 票 ---------- */
+  var STAFF_ROUTES = [
+    { id: 'eu-rail-parcel', name: '中欧铁路集运散' },
+    { id: 'eu-rail-full', name: '中欧铁路集运整' },
+    { id: 'eu-truck', name: '卡航专线' }
+  ];
+  var STAFF_COMPANIES = [
+    { id: 11, name: '速航物流', enabled: true, haiou_customer_id: '2773049', inventory_agent_id: 11 },
+    { id: 12, name: '德胜国际', enabled: true, haiou_customer_id: '2773055', inventory_agent_id: 12 },
+    { id: 13, name: '联航集运', enabled: true, haiou_customer_id: '2773061', inventory_agent_id: 13 }
+  ];
+  var STAFF_DEMO = [
+    { ref: 'SD26112800064', cid: 11, route: 'eu-rail-parcel', pieces: 1, xy: 'XY12853010503', hid: '2773049', kg: 12.44, badge: '未集包', stage: 'forecasted', stageName: '已绑定', tm: '2026-11-30 17:02:57' },
+    { ref: 'SD26112800077', cid: 11, route: 'eu-rail-parcel', pieces: 1, xy: 'XY12853010504', hid: '2773049', kg: 24.47, badge: '未集包', stage: 'forecasted', stageName: '已绑定', tm: '2026-11-30 16:48:12' },
+    { ref: 'SD26112700025', cid: 11, route: 'eu-rail-parcel', pieces: 2, xy: 'XY12853010505', hid: '2773049', kg: 18.02, badge: '未集包', stage: 'forecasted', stageName: '待实测', tm: '2026-11-29 15:21:40' },
+    { ref: 'SD26112700031', cid: 12, route: 'eu-rail-full', pieces: 3, xy: 'XY12853010506', hid: '2773055', kg: 31.60, badge: '已入库', stage: 'in_storage', stageName: '已入库', tm: '2026-11-29 11:05:26' },
+    { ref: 'SD26112600018', cid: 12, route: 'eu-truck', pieces: 1, xy: 'XY12853010507', hid: '2773055', kg: 9.80, badge: '已集包', stage: 'packed', stageName: '已集包', tm: '2026-11-28 18:32:09' },
+    { ref: 'SD26112600022', cid: 13, route: 'eu-rail-parcel', pieces: 2, xy: 'XY12853010508', hid: '2773061', kg: 15.25, badge: '未集包', stage: 'forecasted', stageName: '已绑定', tm: '2026-11-28 10:17:53' },
+    { ref: 'SD26112500009', cid: 13, route: 'eu-rail-parcel', pieces: 1, xy: 'XY12853010509', hid: '2773061', kg: 7.35, badge: '已集包', stage: 'packed', stageName: '已集包', tm: '2026-11-27 09:44:31' },
+    { ref: 'SD26112500014', cid: 11, route: 'eu-rail-full', pieces: 4, xy: '', hid: '2773049', kg: 0, badge: '未集包', stage: 'not_forecast', stageName: '待预报', tm: '2026-11-27 09:12:05' },
+    { ref: 'SD26112400007', cid: 12, route: 'eu-truck', pieces: 1, xy: 'XY12853010510', hid: '2773055', kg: 11.02, badge: '已入库', stage: 'in_storage', stageName: '已入库', tm: '2026-11-26 14:20:18' },
+    { ref: 'SD26112400003', cid: 13, route: 'eu-rail-parcel', pieces: 1, xy: '', hid: '2773061', kg: 0, badge: '未集包', stage: 'not_forecast', stageName: '待预报', tm: '2026-11-26 08:05:47' }
+  ];
+  var STAFF_ORDERS = null;
+  function staffCompany(id) {
+    return STAFF_COMPANIES.filter(function (c) { return c.id === id; })[0] || { name: '—', haiou_customer_id: '' };
+  }
+  var CITIES = [
+    ['Villemourie-sur-Tarn', 'Occitanie', 'Calle Ejemplo', '44', '9430'],
+    ['Barcelona', 'Cataluña', 'Calle Muestra', '15', '08001'],
+    ['Madrid', 'Comunidad de Madrid', 'Calle de Juan Antón', '23', '28001'],
+    ['Milano', 'Lombardia', 'Via Torino', '18', '20123'],
+    ['Lyon', 'Auvergne-Rhône-Alpes', 'Rue de la République', '77', '69002']
+  ];
+  var RECIPIENTS = [['陈客', '0033 6756849759'], ['李梅', '0034 612334455'], ['王强', '+39 333 445 6677'], ['赵敏', '+33 6 12 34 56 78'], ['周琳', '+49 151 2345 6789']];
+
+  function staffOrders() {
+    if (STAFF_ORDERS) return STAFF_ORDERS;
+    STAFF_ORDERS = STAFF_DEMO.map(function (r, i) {
+      var co = staffCompany(r.cid);
+      var packed = r.stage === 'packed';
+      var inbound = r.stage === 'in_storage' || packed;
+      var city = CITIES[i % CITIES.length];
+      var who = RECIPIENTS[i % RECIPIENTS.length];
+      var boxL = [107, 62, 88, 120, 75][i % 5], boxW = [37, 45, 52, 40, 33][i % 5], boxH = [41, 30, 64, 55, 48][i % 5];
+      var volW = Math.round(boxL * boxW * boxH / 6000 * 100) / 100;
+      var actualPieces = r.xy && r.kg > 0 ? [{
+        sequence: 1,
+        sourceBoxNo: r.xy || r.ref,
+        boxNo: r.xy || r.ref,
+        weight: r.kg || 0,
+        length: boxL, width: boxW, height: boxH,
+        volume: Math.round(boxL * boxW * boxH / 1000000 * 1000) / 1000
+      }] : [];
+      return {
+        id: 9001 + i,
+        reference: r.ref,
+        companyId: r.cid,
+        companyName: co.name,
+        formVersion: 2,
+        source: 'batch',
+        sourceMode: r.xy ? 'haiou' : 'manual',
+        status: packed || (r.xy && r.kg > 0) ? 'received' : 'pending',
+        routeId: r.route,
+        expressLineName: (STAFF_ROUTES.filter(function (x) { return x.id === r.route; })[0] || {}).name || '',
+        expressNum: r.ref,
+        product: '服装 / 日用百货',
+        warehouse: i % 2 ? '深圳仓' : '青田仓',
+        packageValue: 28 + i,
+        destination: city[1] ? '法国' : '法国',
+        destinationCode: 'FR',
+        city: city[0],
+        province: city[1],
+        address: city[2],
+        houseNumber: city[3],
+        recipientPostalCode: city[4],
+        recipient: who[0],
+        phone: who[1],
+        recipientEmail: 'demo' + (100 + i) + '@example.com',
+        declarant: who[0],
+        declarantId: '330175664575' + (0 + i),
+        declarantPhone: '1380013800' + i,
+        notes: i % 3 === 0 ? '客户要求加固包装' : '',
+        totalPieces: r.pieces,
+        receivedPieces: r.xy && r.kg > 0 ? r.pieces : 0,
+        weight: r.kg || null,
+        location: r.xy && r.kg > 0 ? 'WD' : '',
+        haiouCustomerId: r.hid,
+        createdAt: r.tm,
+        updatedAt: r.tm,
+        version: 1,
+        boxes: [{ weight: r.kg || 0, length: boxL, width: boxW, height: boxH, count: r.pieces }],
+        pieces: [],
+        publications: [],
+        reviewStartedAt: r.xy ? r.tm : null,
+        logistics: { label: r.badge },
+        haiouBinding: r.xy ? { sourceOrderNo: r.xy, orderNo: 'TMS' + r.xy.slice(2), statusName: r.stageName } : null,
+        haiouParcel: {
+          stage: r.stage,
+          stageName: r.stageName,
+          orderNo: r.xy,
+          waybillNo: r.xy,
+          packageId: r.xy ? String(33557742 + i) : '',
+          packageStatusName: r.stageName,
+          orderStatusName: packed ? '已集包' : (r.xy && r.kg > 0 ? '待检查' : '待预报'),
+          inStorageWeight: r.kg || null,
+          inStorageLocation: r.xy && r.kg > 0 ? 'WD' : '',
+          forecastAt: r.stage === 'not_forecast' ? null : r.tm,
+          inStorageAt: r.xy && r.kg > 0 ? r.tm : null,
+          packedAt: packed ? r.tm : null,
+          canForecast: r.stage === 'not_forecast',
+          canInStorage: r.stage === 'forecasted' && !(r.kg > 0),
+          packages: r.xy ? [{
+            id: 33557742 + i,
+            boxNo: r.xy,
+            statusName: r.stageName,
+            inStorageWeight: r.kg || null,
+            length: boxL, width: boxW, height: boxH,
+            location: r.xy && r.kg > 0 ? 'WD' : ''
+          }] : []
+        },
+        actual: actualPieces.length ? {
+          totalPieces: r.pieces,
+          receivedPieces: r.pieces,
+          pieces: actualPieces
+        } : null
+      };
+    });
+    return STAFF_ORDERS;
+  }
 
   function res(data) {
     var body = JSON.stringify(data === undefined ? {} : data);
@@ -142,17 +273,80 @@
       // OMS 客户端会话与基础数据
       if (p === '/api/peer/session') return Promise.resolve(res(SESSION));
       if (p === '/api/peer/me') return Promise.resolve(res(SESSION.user));
-      if (p === '/api/peer/catalog') return Promise.resolve(res({ routes: [], warehouses: [] }));
+      if (p === '/api/peer/catalog') return Promise.resolve(res({ routes: STAFF_ROUTES, warehouses: [{ id: 1, name: '青田仓' }, { id: 2, name: '深圳仓' }] }));
       if (p === '/api/peer/orders') return Promise.resolve(res({ orders: [], total: 0, page: 1, pageSize: 50 }));
       if (p === '/api/peer/haiou/lines') return Promise.resolve(res({ lines: [] }));
       if (p === '/api/peer/haiou/countries') return Promise.resolve(res({ countries: [] }));
 
       if (p === '/api/agents') return Promise.resolve(res([]));
       if (p === '/api/admins') return Promise.resolve(res([]));
+      /* 同行预报与集包（员工工作台 /peer/staff） */
+      if (p === '/api/peer/staff/session') {
+        return Promise.resolve(res({ user: { id: 1, display_name: '陈先生', role: 'admin', username: 'staff' }, csrf_token: 'proto-csrf-token' }));
+      }
+      if (p === '/api/peer/staff/companies') {
+        return Promise.resolve(res({ companies: STAFF_COMPANIES.map(function (c) { return { id: c.id, name: c.name, enabled: c.enabled }; }) }));
+      }
+      if (p === '/api/peer/staff/haiou-bind/companies') {
+        return Promise.resolve(res({ companies: STAFF_COMPANIES }));
+      }
+      if (p === '/api/peer/staff/orders') {
+        var all = staffOrders();
+        var stage = q.stage || 'all';
+        var kw = (q.search || '').toLowerCase();
+        var list = all.filter(function (o) {
+          var packed = o.haiouParcel.stage === 'packed';
+          var bound = !!o.haiouBinding && !packed;
+          if (stage === 'packed' && !packed) return false;
+          if (stage === 'unpacked' && packed) return false;
+          if (stage === 'bound' && !bound) return false;
+          if (q.company_id && String(o.companyId) !== String(q.company_id)) return false;
+          if (kw) {
+            var hay = (o.reference + ' ' + o.companyName + ' ' + (o.haiouBinding ? o.haiouBinding.sourceOrderNo : '') + ' ' + (o.haiouParcel.orderNo || '')).toLowerCase();
+            if (hay.indexOf(kw) < 0) return false;
+          }
+          return true;
+        });
+        var pg = paginate(list, q, 50);
+        return Promise.resolve(res({
+          orders: pg.items,
+          pagination: { page: pg.page, pages: pg.total_pages, page_size: pg.page_size, total: pg.total },
+          stats: {
+            all: all.length,
+            bound: all.filter(function (o) { return !!o.haiouBinding && o.haiouParcel.stage !== 'packed'; }).length,
+            unpacked: all.filter(function (o) { return o.haiouParcel.stage !== 'packed'; }).length,
+            packed: all.filter(function (o) { return o.haiouParcel.stage === 'packed'; }).length
+          },
+          companies: STAFF_COMPANIES.map(function (c) { return { id: c.id, name: c.name, enabled: c.enabled }; })
+        }));
+      }
+      var mStaffOrder = p.match(/^\/api\/peer\/staff\/orders\/([^\/]+)$/);
+      if (mStaffOrder) {
+        var one = staffOrders().filter(function (o) { return String(o.id) === mStaffOrder[1]; })[0];
+        return Promise.resolve(one ? res({ order: one }) : notFound('预报不存在'));
+      }
+
       if (p.indexOf('/api/peer/') === 0) return Promise.resolve(res([]));
 
       console.warn('[Mock] 未匹配 GET ' + p + ' → []');
       return Promise.resolve(res([]));
+    }
+
+    /* 编辑包裹预报：只改预报字段，不动海鸥 / 实测资料 */
+    var mFc = p.match(/^\/api\/peer\/staff\/orders\/([^\/]+)\/forecast$/);
+    if (mFc) {
+      var fcOrder = staffOrders().filter(function (o) { return String(o.id) === mFc[1]; })[0];
+      if (!fcOrder) return Promise.resolve(notFound('预报不存在'));
+      var payload = {};
+      try { payload = JSON.parse((opts && opts.body) || '{}'); } catch (e) { payload = {}; }
+      ['routeId', 'destination', 'destinationCode', 'warehouse', 'recipient', 'recipientCompany', 'phone',
+       'recipientEmail', 'recipientPostalCode', 'city', 'province', 'address', 'houseNumber', 'notes'
+      ].forEach(function (k) { if (payload[k] !== undefined) fcOrder[k] = payload[k]; });
+      var rt = STAFF_ROUTES.filter(function (x) { return x.id === fcOrder.routeId; })[0];
+      if (rt) fcOrder.expressLineName = rt.name;
+      fcOrder.updatedAt = new Date().toISOString().slice(0, 19).replace('T', ' ');
+      fcOrder.version = (fcOrder.version || 1) + 1;
+      return Promise.resolve(res({ order: fcOrder }));
     }
 
     if (p === '/api/peer/login') return Promise.resolve(res(SESSION));

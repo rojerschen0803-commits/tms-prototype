@@ -58,6 +58,15 @@
     if(changed&&reload){workspace.pagination=emptyPagination();workspace.allOrders=[];renderWorkspace(false);loadOrders().catch(error=>message('staff-message',error.message,true));}
   }
   function detailButton(o,label='查看详情'){return el('button',{class:'text-button',disabled:Boolean(batch?.busy),onclick:e=>P.busy(e.currentTarget,()=>openOrder(o.id),'读取中…').catch(error=>message('staff-message',error.message,true))},label);}
+  /* 列表行内的「编辑」：仅包裹预报可编，已取消不给编 */
+  function editForecastButton(order) {
+    if (!P.isParcel(order) || order.status === 'cancelled') return null;
+    return el('button', {
+      class: 'text-button',
+      type: 'button',
+      onclick: event => { event.stopPropagation(); openParcelEditDialog(order); }
+    }, '编辑');
+  }
   function staffOrderStatus(order) {
     const hasXY=order.sourceMode==='haiou'&&/^XY[0-9]+$/.test(order.haiouBinding?.sourceOrderNo||'');
     return hasXY&&['pending','checking'].includes(order.status)&&!order.actual&&!order.logistics?.label
@@ -117,7 +126,7 @@
     $('staff-bound-list').replaceChildren(P.table(['客户参考号 / 公司','线路 / 原报箱数','海鸥 XY / TMS 主号','实测进度','最近更新','操作'],bound.map(o=>el('tr',{},el('td',{},el('strong',{},o.reference),el('div',{class:'small muted'},o.companyName)),el('td',{},P.routeName(o.routeId),el('div',{class:'small muted'},'原预报 '+o.totalPieces+' 箱')),el('td',{},el('strong',{},o.haiouBinding.sourceOrderNo),el('div',{class:'small muted'},o.haiouBinding.orderNo)),el('td',{},el('span',{class:'badge status-checking'},'待海鸥实测'),el('div',{class:'small muted'},o.haiouBinding.statusName||'')),el('td',{class:'small'},P.date(o.updatedAt)),el('td',{},detailButton(o)))),workspace.search?'没有匹配搜索条件的待实测预报。':'暂无已绑定且等待海鸥实测的预报。'));
     const all=filtered;
     visibleForecasts=all;syncBatchView();
-    $('staff-order-list').replaceChildren(P.table([batch?.headerCheckbox()||'选择','客户参考号 / 公司','线路 / 品名','原预报箱数','海鸥 XY / 实际入库','当前状态','创建时间','操作'],all.map(o=>el('tr',{},el('td',{},batch?.rowCheckbox(o)||''),el('td',{},el('strong',{},o.reference),el('div',{class:'small muted'},o.companyName)),(P.isParcel(o)?el('td',{},o.expressLineName||'—',el('div',{class:'small muted'},'快递单号 '+(o.expressNum||'—'))):el('td',{},P.routeName(o.routeId),el('div',{class:'small muted'},o.product))),el('td',{},o.totalPieces),P.isParcel(o)?parcelListCell(o):el('td',{},o.haiou?el('strong',{},o.haiou.sourceOrderNo):null,o.haiou?el('div',{class:'small muted'},'TMS '+o.haiou.orderNo):null,el('div',{},o.sourceMode==='haiou'?(o.actual?o.actual.receivedPieces+' 箱已实测':o.haiouBinding?'待海鸥实测':haiouWorkflowLabel((haiouWorkflows.get(o.id)||o.haiouWorkflow)?.stage||'not_created')):(o.receivedPieces||0)+' 箱已入库'),el('div',{class:'small muted'},o.sourceMode==='haiou'?'海鸥自动模式':'历史人工模式')),el('td',{},staffOrderBadge(o)),el('td',{class:'small'},P.date(o.createdAt)),el('td',{},detailButton(o,'查看 / 集包')))), '暂无符合条件的预报。'));
+    $('staff-order-list').replaceChildren(P.table([batch?.headerCheckbox()||'选择','客户参考号 / 公司','线路 / 品名','原预报箱数','海鸥 XY / 实际入库','当前状态','创建时间','操作'],all.map(o=>el('tr',{},el('td',{},batch?.rowCheckbox(o)||''),el('td',{},el('strong',{},o.reference),el('div',{class:'small muted'},o.companyName)),(P.isParcel(o)?el('td',{},o.expressLineName||'—',el('div',{class:'small muted'},'快递单号 '+(o.expressNum||'—'))):el('td',{},P.routeName(o.routeId),el('div',{class:'small muted'},o.product))),el('td',{},o.totalPieces),P.isParcel(o)?parcelListCell(o):el('td',{},o.haiou?el('strong',{},o.haiou.sourceOrderNo):null,o.haiou?el('div',{class:'small muted'},'TMS '+o.haiou.orderNo):null,el('div',{},o.sourceMode==='haiou'?(o.actual?o.actual.receivedPieces+' 箱已实测':o.haiouBinding?'待海鸥实测':haiouWorkflowLabel((haiouWorkflows.get(o.id)||o.haiouWorkflow)?.stage||'not_created')):(o.receivedPieces||0)+' 箱已入库'),el('div',{class:'small muted'},o.sourceMode==='haiou'?'海鸥自动模式':'历史人工模式')),el('td',{},staffOrderBadge(o)),el('td',{class:'small'},P.date(o.createdAt)),el('td',{},editForecastButton(o),detailButton(o,'详情')))), '暂无符合条件的预报。'));
     switchStage(workspace.stage,false,false);renderPagination();
     document.dispatchEvent(new CustomEvent('peer-workspace-orders',{detail:{orders:workspace.allOrders,companyId:workspace.companyId,search:workspace.search,reloadPicker:notifyPicker}}));
   }
@@ -315,6 +324,173 @@
     form.append(el('div',{class:'receipt-fields'},...['weight','length','width','height'].map((key,i)=>P.field(['实重 kg','长 cm','宽 cm','高 cm'][i],key,'',{required:true,type:'number',min:'0.001',max:'100000',step:'any'})),P.field('库位','location','',{maxlength:200})),el('button',{class:'button primary',type:'submit'},'确认此箱入库'));
     form.addEventListener('submit',event=>{event.preventDefault();const data={};['weight','length','width','height'].forEach(key=>data[key]=Number(form.elements.namedItem(key).value));data.location=form.elements.namedItem('location').value.trim();writeOrder('/api/peer/staff/orders/'+encodeURIComponent(order.id)+'/pieces/'+encodeURIComponent(piece.id)+'/receive',data);});
     card.append(form);return card;
+  }
+  /* ===== 编辑包裹预报（只允许改预报资料，海鸥单号与实测资料只读） ===== */
+  const FORECAST_WAREHOUSES = ['青田仓', '深圳仓', '新疆仓', '福永仓'];
+  function buildParcelEditForm(order, opts) {
+    opts = opts || {};
+    const fail = text => (opts.error ? opts.error(text) : detailError(text));
+    const form = el('form', { class: 'form-grid parcel-edit-form' });
+    const selectField = (label, name, options, value, required) => {
+      const wrap = P.field(label, name, '', { tag: 'select', required: !!required });
+      const sel = wrap.querySelector('select');
+      options.forEach(o => sel.append(el('option', { value: o.value }, o.label)));
+      sel.value = value || '';
+      return wrap;
+    };
+    const textField = (label, name, value, attrs) => P.field(label, name, value == null ? '' : String(value), attrs || {});
+
+    form.append(
+      selectField('运输线路', 'routeId', P.routes.map(r => ({ value: r.id, label: r.name })), order.routeId, true),
+      textField('目的地', 'destination', order.destination),
+      textField('目的地编码', 'destinationCode', order.destinationCode, { maxlength: 2, placeholder: '如 FR' }),
+      selectField('入库仓', 'warehouse', FORECAST_WAREHOUSES.map(w => ({ value: w, label: w })), order.warehouse, true),
+      textField('收件人名称', 'recipient', order.recipient, { required: true }),
+      textField('收件人公司', 'recipientCompany', order.recipientCompany),
+      textField('收件人电话', 'phone', order.phone, { required: true }),
+      textField('收件人邮箱', 'recipientEmail', order.recipientEmail, { type: 'email' }),
+      textField('收件人邮编', 'recipientPostalCode', order.recipientPostalCode),
+      textField('收件人城市', 'city', order.city),
+      textField('收件人省州', 'province', order.province),
+      textField('收件人地址', 'address', order.address, { required: true }),
+      textField('门牌号', 'houseNumber', order.houseNumber),
+      textField('备注', 'notes', order.notes, { maxlength: 200 })
+    );
+
+    form.append(el('div', { class: 'form-actions', style: 'grid-column: 1 / -1' },
+      el('button', { class: 'button primary', type: 'submit' }, '保存预报'),
+      el('button', {
+        class: 'button secondary', type: 'button',
+        onclick: event => { event.preventDefault(); if (opts.onCancel) opts.onCancel(); else form.dispatchEvent(new CustomEvent('parcel-edit-cancel')); }
+      }, '取消')
+    ));
+
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      const val = name => String((event.currentTarget.elements.namedItem(name) || {}).value || '').trim();
+      if (!val('routeId')) return fail('请选择运输线路。');
+      if (!val('recipient')) return fail('请填写收件人名称。');
+      if (!val('phone')) return fail('请填写收件人电话。');
+      if (!val('address')) return fail('请填写收件人地址。');
+      const payload = {
+        routeId: val('routeId'),
+        destination: val('destination'),
+        destinationCode: val('destinationCode').toUpperCase(),
+        warehouse: val('warehouse'),
+        recipient: val('recipient'),
+        recipientCompany: val('recipientCompany'),
+        phone: val('phone'),
+        recipientEmail: val('recipientEmail'),
+        recipientPostalCode: val('recipientPostalCode'),
+        city: val('city'),
+        province: val('province'),
+        address: val('address'),
+        houseNumber: val('houseNumber'),
+        notes: val('notes')
+      };
+      if (opts.onSubmit) return opts.onSubmit(payload, form);
+      writeOrder('/api/peer/staff/orders/' + encodeURIComponent(order.id) + '/forecast', payload);
+    });
+    return form;
+  }
+
+  /* 独立的「编辑预报」弹框：列表操作列与详情页共用 */
+  function openParcelEditDialog(order) {
+    const dialog = document.getElementById('parcel-edit-dialog');
+    if (!dialog || !P.isParcel(order)) return;
+    const wrap = el('div', {});
+    const notice = el('p', { class: 'message', role: 'status', hidden: true });
+    const form = buildParcelEditForm(order, {
+      error: text => { notice.hidden = false; notice.classList.add('error'); notice.textContent = text; },
+      onCancel: () => dialog.close(),
+      onSubmit: async payload => {
+        const submit = form.querySelector('button[type="submit"]');
+        const label = submit.textContent;
+        submit.disabled = true; submit.textContent = '正在保存…';
+        notice.hidden = true;
+        try {
+          await api('/api/peer/staff/orders/' + encodeURIComponent(order.id) + '/forecast', {
+            method: 'POST',
+            body: Object.assign({ version: order.version }, payload)
+          });
+          dialog.close();
+          await loadOrders(false);
+          message('staff-message', '「' + order.reference + '」的包裹预报已更新。');
+        } catch (error) {
+          notice.hidden = false;
+          notice.classList.add('error');
+          notice.textContent = error.message;
+          submit.disabled = false;
+          submit.textContent = label;
+        }
+      }
+    });
+    wrap.append(
+      notice,
+      form
+    );
+    P.openDialog(dialog, '编辑包裹预报', wrap);
+  }
+
+  /* 「编辑预报」按钮：挂在包裹预报标题栏，点击打开独立弹框 */
+  function attachParcelEditor(order, section) {
+    if (!section || !P.isParcel(order) || order.status === 'cancelled') return;
+    let title = section.querySelector('.section-title');
+    if (!title) {
+      const head = section.querySelector('h3');
+      if (!head) return;
+      title = el('div', { class: 'section-title' });
+      section.insertBefore(title, head);
+      title.append(head);
+    }
+    title.append(el('button', {
+      class: 'button secondary', type: 'button',
+      onclick: () => openParcelEditDialog(order)
+    }, '编辑预报'));
+  }
+
+  /* 预报与实测对照：预报值取 boxes，实测值取 actual.pieces，逐项并列 */
+  function parcelWeightsOf(order) {
+    const boxes = Array.isArray(order.boxes) ? order.boxes : [];
+    const actuals = (order.actual && order.actual.pieces) || [];
+    const sum = (arr, fn) => arr.reduce((a, x) => a + (Number(fn(x)) || 0), 0);
+    const vol = r => (Number(r.length) || 0) * (Number(r.width) || 0) * (Number(r.height) || 0) / 6000;
+    const f = arr => {
+      const w = sum(arr, x => x.weight), v = sum(arr, x => vol(x));
+      return { w: Math.round(w * 100) / 100, v: Math.round(v * 100) / 100, ch: Math.round(Math.max(w, v) * 100) / 100 };
+    };
+    return { plan: f(boxes), real: f(actuals) };
+  }
+  function parcelCompareSection(order) {
+    if (!Array.isArray(order.boxes) || !order.boxes.length || !order.actual) return null;
+    const w = parcelWeightsOf(order);
+    const val = v => v === null || v === undefined || !v ? '—' : P.number(v);
+    return el('section', { class: 'detail-section' },
+      el('div', { class: 'section-title' }, el('h3', {}, '预报与实测对照'), el('span', { class: 'badge status-received' }, '实测已同步')),
+      P.table(['项目', '预报（原始）', '实测（海鸥）'], [
+        el('tr', {}, el('td', {}, '总实重 kg'), el('td', {}, val(w.plan.w)), el('td', {}, val(w.real.w))),
+        el('tr', {}, el('td', {}, '总体积重 kg'), el('td', {}, val(w.plan.v)), el('td', {}, val(w.real.v))),
+        el('tr', {}, el('td', {}, '计费重 kg'), el('td', {}, val(w.plan.ch)), el('td', {}, val(w.real.ch)))
+      ]),
+      el('p', { class: 'small muted' }, '差异不影响已发布给同行的预报；如需以实测为准开单，按实际入仓明细计费。')
+    );
+  }
+  /* 实测扫描明细：仓库逐箱扫描记录 */
+  function parcelScanSection(order) {
+    const actuals = (order.actual && order.actual.pieces) || [];
+    if (!actuals.length) return null;
+    return el('section', { class: 'detail-section' },
+      el('div', { class: 'section-title' }, el('h3', {}, '实测扫描明细'), el('span', { class: 'badge status-received' }, '已同步')),
+      P.table(['箱序', '箱号', '实重 kg', '长 × 宽 × 高 cm', '体积重 kg'],
+        actuals.map(p => el('tr', {},
+          el('td', {}, p.sequence),
+          el('td', {}, p.boxNo || p.sourceBoxNo || '—'),
+          el('td', {}, P.number(p.weight)),
+          el('td', {}, [p.length, p.width, p.height].map(P.number).join(' × ')),
+          el('td', {}, P.number(Math.round((Number(p.length) || 0) * (Number(p.width) || 0) * (Number(p.height) || 0) / 6000 * 100) / 100))
+        ))),
+      el('p', { class: 'small muted' }, '以上为仓库实际扫描记录，每箱独立提交；未扫描箱次不计入实测。')
+    );
   }
   function staffActual(order) {
     const actual=order.actual;
@@ -530,9 +706,10 @@
     const workflowTarget=automatic?el('section',{class:'detail-section haiou-outbound','data-haiou-workflow':true,'aria-label':'本票海鸥预录与集包'},el('h3',{},'海鸥预录与集包'),el('p',{class:'small muted',role:'status'},'正在读取本票处理状态…')):null;
     if(workflowTarget)content.append(workflowTarget);
     if(!parcel&&order.status==='pending'&&!order.reviewStartedAt) content.append(el('div',{class:'notice action-notice'},el('div',{},el('strong',{},automatic?'手动关联已有 XY':'开始集包'),el('p',{class:'small'},automatic?'若需关联海鸥已有主单，可先锁定本票，再使用下拉或 Excel 批量绑定。使用上方创建预录单按钮时，系统会自动锁定本票。':'点击后立即锁定同行修改和取消。此票保留历史人工收货模式。')),el('button',{class:'button primary',onclick:()=>{if(confirm('开始集包“'+order.reference+'”？同行将不能自行修改或取消。'))writeOrder('/api/peer/staff/orders/'+encodeURIComponent(order.id)+'/start-check',{});}},'开始集包并锁定预报')));
-    content.append(P.forecast(order));
+    const forecastPanel=P.forecast(order);
+    if(forecastPanel)content.append(forecastPanel);
     if(order.logistics)content.append(P.progress(order));
-    if(parcel) content.append(...[parcelSection(order),order.haiouBinding||order.haiou?orderHaiouSection(order):null,staffActual(order)].filter(Boolean));
+    if(parcel){const parcelPanel=parcelSection(order);attachParcelEditor(order,forecastPanel||parcelPanel);content.append(...[parcelPanel,parcelCompareSection(order),parcelScanSection(order),order.haiouBinding||order.haiou?orderHaiouSection(order):null,staffActual(order)].filter(Boolean));}
     else if(automatic) content.append(...[orderHaiouSection(order),staffActual(order)].filter(Boolean));
     else content.append(el('section',{class:'detail-section'},el('h3',{},'历史人工模式 · 逐箱到货核对'),el('p',{class:'notice'},'本票属于保留的历史人工流程。新绑定海鸥客户 ID 的公司使用自动同步，不在此手工入库。'),el('p',{class:'muted small'},'已确认 '+(order.receivedPieces||0)+' / '+order.totalPieces+' 箱。未到货箱件继续待到货。'),el('div',{class:'receipt-grid'},order.pieces.map(piece=>pieceCard(order,piece)))));
     if(!automatic&&!parcel&&order.reviewStartedAt&&order.status!=='cancelled')content.append(el('section',{class:'detail-section'},el('h2',{},'历史人工审核发布'),el('p',{class:'muted'},'只填写准备公开的内容。先预览，再确认发布；内部修订不会自动改变已有发布版本。'),...['warehouse','tracking'].map(category=>publicationForm(order,category))));
