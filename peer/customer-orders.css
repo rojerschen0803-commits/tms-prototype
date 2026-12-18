@@ -11,3 +11,10 @@
 .oms-batch-query-dialog{width:min(660px,calc(100% - 32px))}
 .oms-batch-query-dialog textarea{min-height:180px;resize:vertical}
 .oms-batch-query-dialog .form-actions{justify-content:flex-end}
+/* 勾选列：禁用态说明文字会溢出窄列，改为只保留 title 提示 */
+#order-list .oms-actual-choice{gap:4px}
+#order-list .oms-actual-choice .small{display:none}
+/* 子页标题通过 tabindex=-1 获得焦点时不再画浏览器默认焦点框 */
+.oms-tool-view h2[tabindex="-1"]:focus,
+[data-view-panel] h2[tabindex="-1"]:focus,
+#orders-view h2[tabindex="-1"]:focus{outline:none}

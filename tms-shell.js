@@ -18,6 +18,7 @@ function __p(p) {
     '/warehouse': 'warehouse/index.html',
     '/peer/staff': 'peer/staff.html',
     '/ship123': 'ship123/index.html',
+    '/ship123/plan': 'ship123/plan.html',
     '/agents': 'agents/index.html',
     '/admins': 'admins/index.html',
     '/tracking-editor': 'tracking-editor/index.html',
@@ -60,6 +61,7 @@ function __p(p) {
       unreach: '<circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/>',
       agents: '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
       admins: '<circle cx="9" cy="7.5" r="3.5"/><path d="M2.5 20v-1a6.5 6.5 0 0 1 9.4-5.8"/><path d="M17.5 12 21 13.5v2.8c0 2.3-1.5 4.2-3.5 5-2-.8-3.5-2.7-3.5-5v-2.8Z"/>',
+      plan: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M8 3v4M16 3v4"/>',
       menu: '<path d="M4 6h16M4 12h16M4 18h16"/>'
     };
     const svg = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${drawings[name]}</svg>`;
@@ -75,6 +77,7 @@ function __p(p) {
         ]],
         ["/peer/staff", "同行预报与集包", "peer"],
         ["/ship123", "末端打单", "print"],
+        ["/ship123/plan", "发货计划", "plan"],
         ["/agents", "代理商管理", "agents"],
         // v15.3.8：管理员管理（TMS 员工账号 = users 表）只给管理员；接口本身也是 admin_required
         ...(role === "admin" ? [["/admins", "管理员管理", "admins"]] : [])

@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<script src="../mock-data.js"></script>
+<script src="../mock-api.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>发货计划 · 虾远国际</title>
+<link rel="stylesheet" href="../style.css?v=4">
+<link rel="stylesheet" href="../tms-shell.css?v=20261101">
+<script src="../tms-shell.js?v=2026110401" defer></script>
+<style>
+/* 发货计划：沿用全站 tokens / 组件类（.wh-card / .wh-filters / .order-table / .modal / .status-tag） */
+body.tms-shell .app { margin-left: 0; max-width: none; }
+@media (max-width: 980px) { body.tms-shell .app { margin-left: 0; } }
+#themeToggle { display: none; }
+
+.plan-wrap { display: flex; gap: 14px; align-items: stretch; padding: 18px 0 0; height: calc(100vh - 92px); min-height: 460px; box-sizing: border-box; }
+body { overflow: hidden; }
+body.tms-shell .app { padding-bottom: 0; }
+.plan-left { flex: 0 0 340px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.plan-left > .wh-card { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.plan-left .c-list { flex: 1 1 auto; max-height: none; min-height: 0; }
+.plan-right { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.plan-right > .wh-card { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.plan-right .order-table-wrap { flex: 1 1 auto; max-height: none; min-height: 0; }
+.plan-right .order-table { width: 100%; }
+.plan-right .order-table td, .plan-right .order-table th { padding-left: 8px; padding-right: 8px; }
+.plan-right .order-table th:nth-child(1), .plan-right .order-table td:nth-child(1) { width: 34px; padding-right: 0; }
+.plan-right .order-table th:last-child, .plan-right .order-table td:last-child { width: 112px; white-space: nowrap; }
+.plan-right .order-table .cell-actions { min-width: 0; }
+.plan-right .order-table .mono { font-size: 11.5px; }
+.plan-right .order-table td:nth-child(3), .plan-right .order-table td:nth-child(4) { font-size: 10.5px; white-space: nowrap; }
+.plan-right .order-table th:nth-child(3), .plan-right .order-table th:nth-child(4) { white-space: nowrap; }
+
+.wh-card { background: var(--card); border: 1px solid var(--card-border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px 18px; min-width: 0; }
+.wh-card + .wh-card { margin-top: 14px; }
+.wh-card-hd { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+.wh-card-hd h3 { font-size: 14.5px; font-weight: 700; margin: 0; }
+.wh-card-hd .sub { margin-left: auto; font-size: 11.5px; color: var(--text-3); }
+.wh-card-hd.plan-hd { gap: 8px; flex-wrap: nowrap; }
+.wh-card-hd.plan-hd h3 { white-space: nowrap; flex: none; }
+.wh-card-hd.plan-hd .sub { position: static; order: 0; margin-left: 0; white-space: nowrap; font-size: 11.5px; padding: 1px 8px; border-radius: 999px; background: var(--primary-soft); color: var(--primary); font-weight: 600; line-height: 18px; }
+.wh-card-hd.plan-hd .plan-acts { margin-left: auto; display: flex; gap: 6px; flex: none; }
+.wh-card-hd.plan-hd .plan-acts .btn { height: 30px; padding: 0 11px; font-size: 12.5px; white-space: nowrap; }
+@media (max-width: 1180px) {
+  .plan-wrap { flex-direction: column; height: auto; min-height: 0; padding-bottom: 18px; }
+  .plan-left { flex: 0 0 auto; width: 100%; }
+  .plan-left > .wh-card { flex: 0 0 auto; overflow: visible; }
+  .plan-left .c-list { max-height: 180px; }
+  .plan-right > .wh-card { overflow: visible; }
+  .plan-right .order-table-wrap { max-height: 60vh; }
+  .plan-left .c-list { flex-direction: row; flex-wrap: wrap; max-height: 180px; }
+  .c-item { flex: 1 1 170px; }
+}
+.wh-mark { width: 3px; height: 13px; border-radius: 2px; background: var(--primary); flex: none; }
+.wh-mark.green { background: var(--success); }
+
+.c-list { display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-right: 2px; }
+.c-item { position: relative; border: 1px solid var(--card-border); border-radius: var(--radius-sm); background: var(--card); transition: border-color .15s, background .15s, box-shadow .15s; }
+.c-item .c-main { display: flex; max-width: 100%; box-sizing: border-box; flex-direction: column; gap: 1px; width: 100%; text-align: left; border: 0; background: transparent; padding: 8px 62px 8px 11px; cursor: pointer; font: inherit; color: inherit; }
+.c-acts { position: absolute; top: 6px; right: 6px; display: flex; gap: 2px; }
+.c-edit, .c-del { width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--text-3); cursor: pointer; }
+.c-edit:hover { color: var(--primary); background: var(--primary-soft); }
+.c-del { color: var(--danger); }
+.c-del:hover { color: var(--danger); background: rgba(224,87,66,.12); }
+.c-item:hover { border-color: var(--primary); background: var(--primary-soft); }
+.c-item.active { border-color: var(--primary); background: var(--primary-soft); box-shadow: 0 0 0 2px rgba(29,111,163,.18); }
+.c-item .c-no { font-size: 13px; font-weight: 700; letter-spacing: .3px; color: var(--primary); font-family: var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.c-item .c-wh { font-size: 11px; color: var(--text-3); }
+.c-item .c-wh b { font-weight: 600; color: var(--text-2); }
+.c-item .c-time { font-size: 10.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.c-item .c-time b { font-weight: 500; color: var(--text-2); font-family: var(--mono); white-space: nowrap; }
+
+.wh-filters { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; padding: 12px 14px; margin-bottom: 12px; background: var(--bg); border: 1px solid var(--card-border); border-radius: 12px; }
+.wh-filters .fi { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.wh-filters .fi label { font-size: 11px; color: var(--text-3); }
+.wh-filters input[type="search"], .wh-filters select { height: 34px; padding: 0 10px; border-radius: 8px; font-size: 12.5px; border: 1px solid var(--card-border); background: var(--card); color: var(--text); outline: none; }
+.wh-filters .fi:first-child { flex: 1 1 260px; max-width: 320px; }
+.wh-filters .fi:first-child input[type="search"] { width: 100%; }
+.wh-filters input:focus, .wh-filters select:focus { border-color: var(--primary); }
+.wh-filters .acts { display: flex; gap: 8px; margin-left: auto; }
+
+.plan-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.plan-stat { background: var(--card); border: 1px solid var(--card-border); border-top: 3px solid var(--primary); border-radius: var(--radius); box-shadow: var(--shadow); padding: 13px 15px; min-width: 0; }
+.plan-stat span { display: block; font-size: 11.5px; color: var(--text-3); }
+.plan-stat strong { display: block; font-size: 24px; font-weight: 700; letter-spacing: -.5px; margin-top: 2px; color: var(--text-1); }
+.plan-stat.pending { border-top-color: var(--warn); }
+.plan-stat.printed { border-top-color: var(--success); }
+.plan-stat.unstick { border-top-color: var(--info); }
+.plan-stat.swap { border-top-color: #b7791f; }
+@media (max-width: 900px) { .plan-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.order-table-wrap { position: relative; background: var(--card); border: 1px solid var(--card-border); border-radius: var(--radius); box-shadow: var(--shadow); overflow: auto; flex: 1 1 auto; min-height: 0; width: 100%; }
+.plan-empty { padding: 56px 16px 32px; display: flex; flex-direction: column; align-items: center; gap: 12px; color: var(--text-3); }
+.plan-empty-ic { width: 68px; height: 68px; border-radius: 50%; background: var(--primary-soft); color: var(--primary); display: flex; align-items: center; justify-content: center; box-shadow: inset 0 0 0 1.5px rgba(29,111,163,.22); }
+.plan-empty-ic svg { width: 32px; height: 32px; }
+.plan-empty p { margin: 0; font-size: 13px; color: var(--text-2); }
+.plan-empty .sub { font-size: 11.5px; color: var(--text-3); }
+.plan-sum { font-size: 11.5px; color: var(--text-3); margin-top: 10px; }
+
+.swap-wait { background: var(--warn-soft, #fdf3e2); color: var(--warn, #b7791f); }
+.no-label { background: var(--gray-soft, #f1f3f6); color: var(--text-3); }
+.no-label .dot { background: var(--text-3); }
+.swap-wait .dot { background: var(--warn, #b7791f); }
+/* 弹窗显隐：.modal-mask 是 display:flex，hidden 属性要强制隐藏 */
+.modal-mask[hidden], #importModal[hidden] { display: none !important; }
+
+.link-btn { border: 1px solid var(--card-border); background: var(--card); color: var(--primary); font-size: 12px; font-weight: 600; cursor: pointer; padding: 3px 9px; border-radius: 6px; transition: background .15s, border-color .15s, color .15s; }
+.link-btn + .link-btn { margin-left: 6px; }
+.link-btn:hover { background: var(--primary-soft); border-color: var(--primary); text-decoration: none; }
+.link-btn.link-danger { color: var(--danger); border-color: rgba(224,87,66,.35); }
+.link-btn.link-danger:hover { background: var(--danger-soft); border-color: var(--danger); }
+.box-link { color: var(--primary); font-weight: 600; text-decoration: none; }
+.box-link:hover { text-decoration: underline; }
+.dt-sec { margin-top: 14px; }
+.dt-sec:first-child { margin-top: 0; }
+.dt-sec h4 { margin: 0 0 8px; font-size: 12.5px; font-weight: 700; color: var(--text-2); display: flex; align-items: center; gap: 6px; }
+.dt-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; }
+.dt-grid .dt-i { display: flex; flex-direction: column; gap: 2px; }
+.dt-grid .dt-i span { font-size: 11px; color: var(--text-3); }
+.dt-grid .dt-i b { font-size: 12.5px; font-weight: 600; color: var(--text-1); word-break: break-all; }
+.dt-grid .dt-i b.mono { font-family: var(--mono); font-size: 12px; }
+.dt-swap-wrap { background: var(--bg); border: 1px solid var(--card-border); border-radius: 10px; padding: 10px 12px; }
+#editModal .modal { width: 460px; max-width: 92vw; }
+
+/* 状态标签：复用 .status-tag，只补贴单两态 */
+.stick-wait { background: var(--info-soft); color: var(--info); }
+.stick-wait .dot { background: var(--info); }
+.stick-done { background: var(--success-soft); color: var(--success); }
+.stick-done .dot { background: var(--success); }
+</style>>
+<style>
+/* tms-shell 接入：给侧边栏让位 */
+body.tms-shell .app { margin-left: 0; max-width: none; }
+
+@media (max-width: 980px) { body.tms-shell .app { margin-left: 0; } }
+#themeToggle { display: none; }
+</style>
+</head>
+<body class="tms-shell">
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-text">
+          <div class="brand-sub">发货计划</div>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button class="btn btn-ghost" id="themeToggle">🌙</button>
+      </div>
+    </header>
+    <main class="wrap">
+
+  <div class="plan-wrap">
+    <section class="plan-left">
+      <div class="wh-card">
+        <div class="wh-card-hd plan-hd"><span class="wh-mark"></span><h3>柜号列表</h3><span class="sub" id="containerCount"></span>
+          <div class="plan-acts">
+            <button type="button" class="btn btn-primary-solid" id="btnOpenImport">发货导入</button>
+          </div>
+        </div>
+        <div class="c-list" id="containerList"></div>
+      </div>
+    </section>
+
+    <section class="plan-right">
+      <div class="plan-stats">
+        <div class="plan-stat pending"><span>待打单</span><strong id="stPending">0</strong></div>
+        <div class="plan-stat printed"><span>已打单</span><strong id="stPrinted">0</strong></div>
+        <div class="plan-stat unstick"><span>待贴单</span><strong id="stUnstick">0</strong></div>
+        <div class="plan-stat sticked"><span>已贴单</span><strong id="stSticked">0</strong></div>
+        <div class="plan-stat swap"><span>待换单</span><strong id="stSwap">0</strong></div>
+      </div>
+
+      <div class="wh-card">
+        <div class="wh-filters">
+          <div class="fi"><input type="search" id="planSearch" placeholder="搜索箱号 / 订单号 / 运单号" autocomplete="off" /></div>
+          <div class="fi">
+            <select id="planPrintFilter" title="打单状态">
+              <option value="">全部打单状态</option>
+              <option value="printed">已打单</option>
+              <option value="pending">待打单</option>
+              <option value="unmatched">未匹配</option>
+            </select>
+          </div>
+          <div class="fi">
+            <select id="planStickFilter" title="贴单状态">
+              <option value="">全部贴单状态</option>
+              <option value="sticked">已贴单</option>
+              <option value="unstick">待贴单</option>
+              <option value="swap">待换单</option>
+              <option value="unprinted">未出单</option>
+            </select>
+          </div>
+          <div class="acts"><button type="button" class="btn btn-primary-solid" id="btnBatchSwap">批量换单</button></div>
+        </div>
+        <div class="order-table-wrap">
+          <table class="order-table" id="planTable">
+            <thead>
+              <tr>
+                <th style="width:36px;"><input type="checkbox" id="chkAll" title="全选" /></th><th>箱号</th><th>订单号</th><th>运单号</th><th>承运商</th><th>国家</th><th>打单状态</th><th>贴单状态</th><th>贴单人</th><th>贴单时间</th><th>计划发货时间</th><th>打单截止时间</th><th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="planTableBody"></tbody>
+          </table>
+        </div>
+        <div class="plan-sum" id="planSum"></div>
+      </div>
+    </section>
+  </div>
+</main>
+  </div>
+
+<div class="modal-mask" id="importModal" hidden>
+  <div class="modal">
+    <div class="modal-head"><h3>导入发货计划</h3><button type="button" class="modal-close" id="pmClose" aria-label="关闭导入窗口">&times;</button></div>
+    <div class="modal-body">
+      <div class="form-item" style="margin-bottom:12px;"><label for="pmContainer">柜号 <span style="color:var(--danger);">*</span></label><input type="text" id="pmContainer" list="containerOptions" placeholder="请输入柜号，如 MRKU3861794" autocomplete="off" /><datalist id="containerOptions"></datalist></div>
+      <div class="form-item" style="margin-bottom:12px;"><label for="pmWarehouse">发货仓库 <span style="color:var(--danger);">*</span></label><select id="pmWarehouse"><option value="">请选择仓库</option></select></div>
+      <div class="form-item" style="margin-bottom:12px;"><label for="pmShipDate">计划发货时间 <span style="color:var(--danger);">*</span></label><input type="datetime-local" step="1" id="pmShipDate" /></div>
+      <div class="form-item" style="margin-bottom:12px;"><label for="pmPrintDeadline">打单截止时间 <span style="color:var(--danger);">*</span></label><input type="datetime-local" step="1" id="pmPrintDeadline" /></div>
+      <div class="form-item"><label for="pmFile">Excel 文件 <span style="color:var(--danger);">*</span></label><input type="file" id="pmFile" accept=".xlsx,.xls,.csv" /><div class="hint">第一列为箱号即可；支持 .xlsx / .csv，表头可留可不留（自动识别 box_no / 箱号列）。</div></div>
+      <div class="status-tag status-failed" id="pmMsg" style="display:none;margin-top:12px;white-space:normal;"></div>
+    </div>
+    <div class="modal-foot"><button type="button" class="btn btn-ghost" id="pmCancel">取消</button><button type="button" class="btn btn-primary-solid" id="pmSubmit">导入并匹配</button></div>
+  </div>
+</div>
+<div class="modal-mask" id="editModal" hidden>
+  <div class="modal">
+    <div class="modal-head"><h3>编辑贴单信息</h3><button type="button" class="modal-close" id="editClose" aria-label="关闭编辑窗口">&times;</button></div>
+    <div class="modal-body">
+      <div class="form-item" style="margin-bottom:12px;"><label for="edBox">箱号</label><input type="text" id="edBox" readonly style="background:var(--bg);" /></div>
+      <div class="form-item" style="margin-bottom:12px;"><label for="edStick">贴单状态 <span style="color:var(--danger);">*</span></label><select id="edStick"><option value="unstick">待贴单</option><option value="sticked">已贴单</option></select></div>
+      <div class="form-item" style="margin-bottom:12px;"><label for="edUser">贴单人</label><input type="text" id="edUser" placeholder="请输入贴单人姓名" /></div>
+      <div class="form-item" style="margin-bottom:12px;"><label for="edTime">贴单时间</label><input type="datetime-local" id="edTime" /></div>
+      <div class="form-item" style="margin-bottom:12px;"><label for="edShipTime">计划发货时间</label><input type="datetime-local" step="1" id="edShipTime" /></div>
+      <div class="form-item"><label for="edPrintDeadline">打单截止时间</label><input type="datetime-local" step="1" id="edPrintDeadline" /></div>
+      <div class="status-tag status-failed" id="edMsg" style="display:none;margin-top:12px;white-space:normal;"></div>
+    </div>
+    <div class="modal-foot"><button type="button" class="btn btn-ghost" id="editCancel">取消</button><button type="button" class="btn btn-primary-solid" id="editSave">保存</button></div>
+  </div>
+</div>
+<div class="modal-mask" id="swapModal" hidden>
+  <div class="modal" style="width:520px;max-width:94vw;">
+    <div class="modal-head"><h3>批量换单</h3><button type="button" class="modal-close" id="swapClose" aria-label="关闭换单窗口">&times;</button></div>
+    <div class="modal-body">
+      <p style="margin:0 0 12px;font-size:12.5px;color:var(--text-3);">即将向末端打单接口重新申请运单号与面单，所选箱号的贴单状态会全部变为「待换单」，需要重新贴单。</p>
+      <div class="form-item" style="margin-bottom:12px;"><label for="swapWh">贴单仓库</label><input type="text" id="swapWh" value="海外仓" readonly style="background:var(--bg);color:var(--text-2);" /></div>
+      <div class="form-item"><label for="swapDeadline">换单截止时间 <span style="color:var(--danger);">*</span></label><input type="datetime-local" step="1" id="swapDeadline" /><div class="hint" id="swapCount"></div></div>
+      <div class="status-tag status-failed" id="swapMsg" style="display:none;margin-top:12px;white-space:normal;"></div>
+    </div>
+    <div class="modal-foot"><button type="button" class="btn btn-ghost" id="swapCancel">取消</button><button type="button" class="btn btn-primary-solid" id="swapConfirm">确认换单</button></div>
+  </div>
+</div>
+<div class="modal-mask" id="whModal" hidden>
+  <div class="modal" style="width:420px;max-width:92vw;">
+    <div class="modal-head"><h3>编辑发货仓库</h3><button type="button" class="modal-close" id="whClose" aria-label="关闭">&times;</button></div>
+    <div class="modal-body">
+      <div class="form-item" style="margin-bottom:12px;"><label>柜号</label><input type="text" id="whCno" readonly style="background:var(--bg);" /></div>
+      <div class="form-item" style="margin-bottom:12px;"><label for="whSel">发货仓库 <span style="color:var(--danger);">*</span></label><select id="whSel"></select></div>
+      <div class="form-item" style="margin-bottom:12px;"><label for="whShip">计划发货时间</label><input type="datetime-local" step="1" id="whShip" /></div>
+      <div class="form-item"><label for="whDeadline">打单截止时间</label><input type="datetime-local" step="1" id="whDeadline" /></div>
+      <div class="status-tag status-failed" id="whMsg" style="display:none;margin-top:12px;white-space:normal;"></div>
+    </div>
+    <div class="modal-foot"><button type="button" class="btn btn-ghost" id="whCancel">取消</button><button type="button" class="btn btn-primary-solid" id="whSave">保存</button></div>
+  </div>
+</div>
+<div class="modal-mask" id="detailModal" hidden>
+  <div class="modal" style="width:560px;max-width:94vw;">
+    <div class="modal-head"><h3>箱号详情</h3><button type="button" class="modal-close" id="detailClose" aria-label="关闭">&times;</button></div>
+    <div class="modal-body">
+      <div class="dt-sec"><h4>基础信息</h4><div class="dt-grid" id="dtBase"></div></div>
+      <div class="dt-sec"><h4>换单信息</h4><div class="dt-swap-wrap"><div class="dt-grid" id="dtSwap"></div></div></div>
+    </div>
+    <div class="modal-foot"><button type="button" class="btn btn-ghost" id="detailClose2">关闭</button></div>
+  </div>
+</div>
+<script>
+(function () {
+  var STORAGE_KEY = 'xy_ship_plan_demo_v4';
+  var CONTAINERS = ((window.__XY_MOCK__ && window.__XY_MOCK__.containers) || []).slice();
+  try { var __del = JSON.parse(localStorage.getItem('xy_plan_deleted_containers') || 'null'); if (Array.isArray(__del)) CONTAINERS = CONTAINERS.filter(function (c) { return __del.indexOf(c.container_no) >= 0; }); } catch (e0) {}
+  var WAREHOUSES = ['青源仓', '派力仓', '银羽仓', '福永仓'];
+  var state = { plan: null, rows: [], filter: '', search: '', selectedContainer: '', editIdx: -1, selectedBoxes: [], swapping: false, whCno: '', printFilter: '', stickFilter: '' };
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
+  function toast(msg, ok) {
+    var host = $('toast');
+    if (!host) { alert(msg); return; }
+    var item = document.createElement('div');
+    item.className = 'toast-item ' + (ok ? 'ok' : 'err');
+    item.textContent = msg;
+    host.appendChild(item);
+    setTimeout(function () { item.remove(); }, 3600);
+  }
+
+  /* ---------- 载入基础数据 ---------- */
+  /* 仓库：从仓库管理页的仓库列表取（页面内写死的 4 个 + 兜底） */
+  var WH_LIST = ['青源仓', '派力仓', '银羽仓', '福永仓'];
+  var WH_MAP = {};
+  try { WH_MAP = JSON.parse(localStorage.getItem('xy_plan_container_wh') || '{}') || {}; } catch (e1) { WH_MAP = {}; }
+  var DEADLINE_MAP = {};
+  try { DEADLINE_MAP = JSON.parse(localStorage.getItem('xy_plan_container_deadline') || '{}') || {}; } catch (e3) { DEADLINE_MAP = {}; }
+  var SHIP_MAP = {};
+  try { SHIP_MAP = JSON.parse(localStorage.getItem('xy_plan_container_ship') || '{}') || {}; } catch (e2) { SHIP_MAP = {}; }
+  function fmtShip(v) {
+    if (!v) return '—';
+    var str = String(v).trim().replace('T', ' ').replace(/\//g, '-');
+    var m = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:\s+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?/);
+    if (!m) return str;
+    var p = function (n) { return String(n).padStart(2, '0'); };
+    return m[1] + '-' + p(m[2]) + '-' + p(m[3]) + ' ' + p(m[4] || 0) + ':' + p(m[5] || 0) + ':' + p(m[6] || 0);
+  }
+  function toInputDT(v) {
+    if (!v) return '';
+    var t = String(v).trim().replace('T', ' ').replace(/\//g, '-');
+    var m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:\s+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?/);
+    if (!m) return '';
+    var p = function (n) { return String(n).padStart(2, '0'); };
+    return m[1] + '-' + p(m[2]) + '-' + p(m[3]) + 'T' + p(m[4] || 0) + ':' + p(m[5] || 0);
+  }
+  function shipOf(c) {
+    if (SHIP_MAP[c.container_no]) return SHIP_MAP[c.container_no];
+    if (c.ship_etd) return String(c.ship_etd).replace(/\//g, '-');
+    if (c.created_at) return String(c.created_at).slice(0, 10);
+    return '';
+  }
+  function deadlineOf(c) {
+    if (DEADLINE_MAP[c.container_no]) return DEADLINE_MAP[c.container_no];
+    if (state.plan && state.plan.container === c.container_no && state.plan.print_deadline) return state.plan.print_deadline;
+    return '';
+  }
+  function whOf(c) {
+    if (WH_MAP[c.container_no]) return WH_MAP[c.container_no];
+    if (c.whSummary && String(c.whSummary).trim()) return c.whSummary;
+    if (state.plan && state.plan.container === c.container_no) return state.plan.warehouse;
+    return WH_LIST[Number(c.id || 0) % WH_LIST.length];
+  }
+
+  function renderContainerList() {
+    var list = $('containerList');
+    if (!list) return;
+    var cc = $('containerCount'); if (cc) cc.textContent = CONTAINERS.length + ' 个';
+    list.innerHTML = CONTAINERS.map(function (c) {
+      var active = state.selectedContainer === c.container_no ? ' active' : '';
+      var wh = whOf(c);
+      return '<div class="c-item' + active + '" data-cno="' + esc(c.container_no) + '">' +
+        '<button type="button" class="c-main" data-cno="' + esc(c.container_no) + '">' +
+          '<span class="c-no">' + esc(c.container_no) + '</span>' +
+          '<span class="c-wh">发货仓库：<b>' + esc(wh) + '</b></span>' +
+          '<span class="c-time">创建时间：<b>' + esc(c.created_at || '—') + '</b></span>' +
+          '<span class="c-time">计划发货时间：<b>' + esc(fmtShip(shipOf(c))) + '</b></span>' +
+          '<span class="c-time">打单截止时间：<b>' + esc(fmtShip(deadlineOf(c))) + '</b></span>' +
+        '</button>' +
+        '<span class="c-acts">' +
+          '<button type="button" class="c-edit" data-cedit="' + esc(c.container_no) + '" aria-label="编辑发货仓库" title="编辑发货仓库"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10-10-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></button>' +
+          '<button type="button" class="c-del" data-del="' + esc(c.container_no) + '" aria-label="删除柜号" title="删除"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg></button>' +
+        '</span>' +
+      '</div>';
+    }).join('') || '<div style="padding:24px;text-align:center;color:var(--text-3);font-size:12px;">暂无柜号</div>';
+  }
+
+  function initImportDialog() {
+    var dl = $('containerOptions');
+    if (dl && !dl.children.length) {
+      CONTAINERS.forEach(function (c) {
+        var opt = document.createElement('option');
+        opt.value = c.container_no;
+        dl.appendChild(opt);
+      });
+    }
+    var wsel = $('pmWarehouse');
+    if (wsel && wsel.options.length <= 1) {
+      WH_LIST.forEach(function (w) {
+        var opt = document.createElement('option');
+        opt.value = w; opt.textContent = w; wsel.appendChild(opt);
+      });
+    }
+  }
+
+  function openImportDialog() {
+    initImportDialog();
+    var pm = $('importModal');
+    if (!pm) return;
+    /* 预填当前选中的柜号 */
+    if (state.selectedContainer) $('pmContainer').value = state.selectedContainer;
+    var sd = $('pmShipDate');
+    if (sd) {
+      var sc = CONTAINERS.filter(function (x) { return x.container_no === state.selectedContainer; })[0];
+      sd.value = toInputDT(sc && shipOf(sc)) || '';
+      var dd = $('pmPrintDeadline');
+      if (dd) dd.value = (state.plan && state.plan.print_deadline) ? toInputDT(state.plan.print_deadline) : '';
+    }
+    var msg = $('pmMsg'); if (msg) { msg.style.display = 'none'; msg.textContent = ''; }
+    pm.hidden = false;
+    setTimeout(function () { try { $('pmContainer').focus(); } catch (e) {} }, 30);
+  }
+  function closeImportDialog() { var pm = $('importModal'); if (pm) pm.hidden = true; }
+
+  /* ---------- 演示数据（原型内置，首次进入即展示） ---------- */
+  var DEMO_CONTAINER = 'MRKU3861794';
+  var DEMO_WAREHOUSE = '青源仓';
+  var DEMO_USERS = ["张伟", "李静", "王磊", "陈晨"];
+  var DEMO_STICK_TIMES = ["2026-12-17 15:20", "2026-12-17 15:24", "2026-12-17 15:31", "2026-12-17 15:38"];
+  var DEMO_RAW = [
+    ['XY12853008455', 'XY12853008455', '01455189689960', 'DPD', 'ES', 'printed', 'sticked'],
+    ['XY12853008457', 'XY12853008457', '01455189689956', 'DPD', 'ES', 'printed', 'sticked'],
+    ['XY12853008456-1', 'XY12853008456', '01455189689957', 'DPD', 'ES', 'printed', 'sticked'],
+    ['XY12853008456-2', 'XY12853008456', '01455189689962', 'DPD', 'ES', 'printed', 'unstick'],
+    ['XY12853008449', 'XY12853008449', '01455189689963', 'DPD', 'IT', 'printed', 'unstick'],
+    ['XY12853008436', 'XY12853008436', '01455189689961', 'DPD', 'NL', 'printed', 'unstick'],
+    ['XY12853008473', 'XY12853008473', '01455189689959', 'DPD', 'IT', 'printed', 'unstick'],
+    ['XY12853008494-1', 'XY12853008494', '01455189689954', 'DPD', 'IT', 'printed', 'unstick'],
+    ['XY12853008493', 'XY12853008493', '01455189689955', 'DPD', 'IT', 'printed', 'sticked'],
+    ['XY12853008489-1', 'XY12853008489', '', 'DPD', 'AT', 'pending', 'unstick'],
+    ['XY12853008479-2', 'XY12853008479', '', 'DPD', 'IT', 'pending', 'unstick'],
+    ['XY12853008498', 'XY12853008498', '', 'DPD', 'ES', 'pending', 'unstick'],
+    ['XY12853008497', 'XY12853008497', '', 'DPD', 'ES', 'pending', 'unstick'],
+    ['XY12853008508', 'XY12853008508', '', 'DPD', 'AT', 'pending', 'unstick'],
+    ['XY12853008777', '', '', '', '', 'pending', 'unstick']
+  ];
+  function buildDemoPlan() {
+    var rows = DEMO_RAW.map(function (r, i) {
+      var st = r[6] === 'sticked' ? 'sticked' : 'unstick';
+      var printDeadlines = ['2026-12-18 18:00:00', '2026-12-18 20:00:00', '2026-12-19 12:00:00', '2026-12-19 18:00:00', '2026-12-20 12:00:00'];
+      var shipDates = ['2026-12-19 09:30:00', '2026-12-20 14:00:00', '2026-12-21 08:45:00', '2026-12-22 16:20:00', '2026-12-23 10:15:00'];
+      return {
+        idx: i, box_no: r[0], order_no: r[1], tracking_no: r[2], carrier: r[3], country: r[4],
+        matched: !!r[1], print_state: r[5], print_label: r[5] === 'printed' ? '已打单' : '待打单',
+        printText: r[1] ? (r[5] === 'printed' ? '已打单' : '待打单') : '未匹配',
+        inline: true, stick_state: r[6], stick_label: r[6] === 'sticked' ? '已贴单' : '待贴单',
+        sticker: DEMO_USERS[i % DEMO_USERS.length],
+        stick_time: DEMO_STICK_TIMES[i % DEMO_STICK_TIMES.length],
+        plan_ship_date: shipDates[i % shipDates.length],
+        print_deadline: printDeadlines[i % printDeadlines.length]
+      };
+    });
+    return { container: DEMO_CONTAINER, warehouse: DEMO_WAREHOUSE, ship_date: '2026-12-19 09:30:00', print_deadline: '2026-12-18 18:00:00', file: '发货计划-20261218.xlsx', importedAt: '2026-12-18 10:20:00', rows: rows, demo: true };
+  }
+
+  /* ---------- 保存 / 读取计划 ---------- */
+  function loadPlan() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) { var p = JSON.parse(raw); if (p && p.rows && p.rows.length) { state.plan = p; state.rows = p.rows; return; } }
+    } catch (e) {}
+    /* 首次进入：塞入演示数据，保证列表有 15 条记录 */
+    var demo = buildDemoPlan();
+    state.plan = demo; state.rows = demo.rows; state.selectedContainer = demo.container;
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(demo)); } catch (e) {}
+  }
+  function savePlan() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.plan)); } catch (e) {}
+  }
+
+  /* ---------- Excel 读取（xlsx 用内置解析，csv 直接读） ---------- */
+  function readFileRows(file) {
+    return new Promise(function (resolve, reject) {
+      var name = String(file.name || '').toLowerCase();
+      var reader = new FileReader();
+      reader.onerror = function () { reject(new Error('文件读取失败')); };
+      reader.onload = function () {
+        try {
+          if (name.endsWith('.csv')) {
+            var text = String(reader.result || '');
+            var lines = text.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+            var rows = lines.map(function (l) { return l.split(',').map(function (x) { return x.replace(/^"|"$/g, '').trim(); }); });
+            resolve(rows);
+          } else {
+            resolve(parseXlsx(reader.result));
+          }
+        } catch (e) { reject(e); }
+      };
+      if (name.endsWith('.csv')) reader.readAsText(file); else reader.readAsArrayBuffer(file);
+    });
+  }
+
+  /* 极简 xlsx 解析：解 zip 取 sharedStrings + sheet1 xml（够演示用） */
+  function parseXlsx(buf) {
+    var bytes = new Uint8Array(buf);
+    var files = unzip(bytes);
+    if (!files['xl/worksheets/sheet1.xml']) throw new Error('未找到工作表');
+    var xml = new TextDecoder('utf-8').decode(files['xl/worksheets/sheet1.xml']);
+    var shared = [];
+    if (files['xl/sharedStrings.xml']) {
+      var sx = new TextDecoder('utf-8').decode(files['xl/sharedStrings.xml']);
+      var siRe = /<si[^>]*>([\s\S]*?)<\/si>/g, m;
+      while ((m = siRe.exec(sx))) {
+        var texts = []; var tRe = /<t[^>]*>([\s\S]*?)<\/t>/g, tm;
+        while ((tm = tRe.exec(m[1]))) texts.push(tm[1]);
+        shared.push(texts.join('').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>'));
+      }
+    }
+    var rows = [];
+    var rowRe = /<row[^>]*>([\s\S]*?)<\/row>/g, rm;
+    while ((rm = rowRe.exec(xml))) {
+      var cells = []; var cRe = /<c[^>]*?(?:\s+t="(\w+)")?[^>]*>([\s\S]*?)<\/c>/g, cm;
+      while ((cm = cRe.exec(rm[1]))) {
+        var type = cm[1] || '', inner = cm[2], val = '';
+        var vRe = /<v[^>]*>([\s\S]*?)<\/v>/, isRe = /<is[^>]*>([\s\S]*?)<\/is>/;
+        var vm = vRe.exec(inner);
+        if (vm) val = type === 's' ? (shared[Number(vm[1])] || '') : vm[1];
+        else if (isRe.test(inner)) { var ts = []; var t2 = /<t[^>]*>([\s\S]*?)<\/t>/g, t2m; while ((t2m = t2.exec(inner))) ts.push(t2m[1]); val = ts.join(''); }
+        cells.push(val);
+      }
+      if (cells.length) rows.push(cells);
+    }
+    return rows;
+  }
+
+  function unzip(bytes) {
+    var out = {}, view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    var eocd = -1;
+    for (var i = bytes.length - 22; i >= 0; i--) { if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; } }
+    if (eocd < 0) throw new Error('不是有效的 xlsx 文件');
+    var count = view.getUint16(eocd + 10, true), cdOff = view.getUint32(eocd + 16, true);
+    var p = cdOff;
+    for (var n = 0; n < count; n++) {
+      if (view.getUint32(p, true) !== 0x02014b50) break;
+      var method = view.getUint16(p + 10, true);
+      var compSize = view.getUint32(p + 20, true);
+      var nameLen = view.getUint16(p + 28, true), extraLen = view.getUint16(p + 30, true), commentLen = view.getUint16(p + 32, true);
+      var localOff = view.getUint32(p + 42, true);
+      var name = new TextDecoder('utf-8').decode(bytes.subarray(p + 46, p + 46 + nameLen));
+      var lnameLen = view.getUint16(localOff + 26, true), lextraLen = view.getUint16(localOff + 28, true);
+      var dataStart = localOff + 30 + lnameLen + lextraLen;
+      var comp = bytes.subarray(dataStart, dataStart + compSize);
+      if (method === 0) out[name] = comp;
+      else if (method === 8 && window.DecompressionStream) {
+        try { out[name] = inflateSync(comp); } catch (e) { /* 跳过不支持的方法 */ }
+      }
+      p += 46 + nameLen + extraLen + commentLen;
+    }
+    return out;
+  }
+  /* 用浏览器原生 DecompressionStream 同步不可用 → 用同步 inflate 简化版 */
+  function inflateSync(comp) {
+    var stream = new DecompressionStream('deflate-raw');
+    var writer = stream.writable.getWriter();
+    writer.write(comp); writer.close();
+    var reader = stream.readable.getReader(); var chunks = [];
+    var done = false, result = new Uint8Array(0);
+    (async function () {
+      while (true) { var r = await reader.read(); if (r.done) break; chunks.push(r.value); }
+      var total = chunks.reduce(function (a, c) { return a + c.length; }, 0);
+      result = new Uint8Array(total); var off = 0;
+      chunks.forEach(function (c) { result.set(c, off); off += c.length; });
+      done = true;
+    })();
+    // 同步等待（演示文件很小）
+    var start = Date.now();
+    while (!done && Date.now() - start < 800) { /* busy wait */ }
+    return result;
+  }
+
+  /* ---------- 状态模型 ---------- */
+  function printState(order) {
+    if (!order) return 'pending';
+    var st = order.status;
+    if (st === 'draft') return 'pending';
+    if (st === 'error') return 'pending';
+    return 'printed';
+  }
+  function printLabel(order) {
+    if (!order) return '未匹配';
+    var st = order.status;
+    if (st === 'draft') return '待打单';
+    if (st === 'error') return '打单失败';
+    if (st === 'submitted') return '已打单';
+    if (st === 'confirmed') return '已确认';
+    if (st === 'shipped') return '已发货';
+    if (st === 'delivered') return '已送达';
+    return '已打单';
+  }
+
+  /* ---------- 导入匹配（弹框） ---------- */
+  function pmMsg(text, isErr) {
+    var el = $('pmMsg'); if (!el) return;
+    if (!text) { el.style.display = 'none'; return; }
+    el.className = 'status-tag ' + (isErr ? 'status-failed' : 'status-delivered');
+    el.style.display = 'inline-flex';
+    el.textContent = text;
+  }
+
+  async function doImport() {
+    var container = ($('pmContainer').value || '').trim(), warehouse = $('pmWarehouse').value;
+    if (!container) return pmMsg('请输入柜号', true);
+    if (!warehouse) return pmMsg('发货仓库为必填项，请选择发货仓库', true);
+    var shipDateRaw = ($('pmShipDate') && $('pmShipDate').value) || '';
+    var shipDate = shipDateRaw ? fmtShip(shipDateRaw) : '';
+    var printDeadlineRaw = ($('pmPrintDeadline') && $('pmPrintDeadline').value) || '';
+    var printDeadline = printDeadlineRaw ? fmtShip(printDeadlineRaw) : '';
+    if (!shipDate) return pmMsg('发货时间为必填项，请选择发货时间', true);
+    if (!printDeadline) return pmMsg('打单截止时间为必填项，请选择打单截止时间', true);
+    var file = $('pmFile').files && $('pmFile').files[0];
+    if (!file) return pmMsg('请选择 Excel 文件', true);
+
+    var btn = $('pmSubmit'); btn.disabled = true; btn.textContent = '正在匹配…';
+    try {
+      var rows = await readFileRows(file);
+      /* 找箱号列：优先含「箱号/box」表头，否则取第一列 */
+      var header = rows[0] || [], colIdx = 0;
+      for (var i = 0; i < header.length; i++) { if (/箱号|box|箱/i.test(String(header[i]))) { colIdx = i; break; } }
+      var boxNos = rows.map(function (r) { return String(r[colIdx] == null ? '' : r[colIdx]).trim(); })
+        .filter(function (x) { return x && !/箱号|box/i.test(x); });
+      if (!boxNos.length) throw new Error('未从文件中读取到箱号，请检查第一列是否为箱号');
+
+      /* 拉末端打单订单，建立箱号 → 订单索引 */
+      var data = await fetch('/api/ship123/orders?page=1&page_size=200').then(function (r) { return r.json(); });
+      var orders = data.items || [];
+      var byBox = {};
+      orders.forEach(function (o) {
+        (o.box_details || []).forEach(function (b) { if (b && b.box_no) byBox[b.box_no] = o; });
+        if (o.order_no) byBox[o.order_no] = byBox[o.order_no] || o;
+      });
+
+      var planRows = boxNos.map(function (box, idx) {
+        var o = byBox[box] || null;
+        return {
+          idx: idx, box_no: box, order_no: o ? o.order_no : '', tracking_no: o ? (o.tracking_no || o.waybill_no || '') : '',
+          carrier: o ? (o.carrier || '') : '', country: o ? (o.recipient_country_code || '') : '',
+          matched: !!o, print_state: printState(o), print_label: printLabel(o),
+          printText: o ? (o.status === 'error' ? '打单失败' : printLabel(o)) : '未匹配', inline: true,
+          stick_state: 'unstick', stick_label: '待贴单', sticker: '', stick_time: '', plan_ship_date: shipDate, print_deadline: printDeadline
+        };
+      });
+
+      state.plan = { container: container, warehouse: warehouse, ship_date: shipDate, print_deadline: printDeadline, file: file.name, importedAt: fmtNow(), rows: planRows };
+      SHIP_MAP[container] = shipDate;
+      try { localStorage.setItem('xy_plan_container_ship', JSON.stringify(SHIP_MAP)); } catch (e2) {}
+      state.rows = planRows;
+      state.selectedContainer = container;
+      savePlan();
+      closeImportDialog();
+      renderContainerList();
+      render();
+      toast('已导入 ' + planRows.length + ' 个箱号，匹配末端打单 ' + planRows.filter(function (r) { return r.matched; }).length + ' 个。', true);
+    } catch (e) {
+      pmMsg('导入失败：' + (e && e.message || e), true);
+    } finally {
+      btn.disabled = false; btn.textContent = '导入并匹配';
+    }
+  }
+
+  function fmtNow() {
+    var d = new Date(), p = function (n) { return String(n).padStart(2, '0'); };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
+  /* ---------- 渲染 ---------- */
+  function render() {
+    var rows = state.rows || [];
+    var filtered = rows.filter(function (r) {
+      var s = state.search, pf = state.printFilter, sf = state.stickFilter;
+      /* 打单状态：printed 已打单 / pending 待打单 / unmatched 未匹配末端订单 */
+      if (pf) {
+        if (pf === 'printed' && !(r.matched && r.print_state === 'printed')) return false;
+        if (pf === 'pending' && !(!r.matched || r.print_state !== 'printed')) return false;
+        if (pf === 'unmatched' && r.matched) return false;
+      }
+      /* 贴单状态：未出单 = 打单状态非已打单 */
+      if (sf) {
+        var isUnprinted = !(r.matched && r.print_state === 'printed');
+        if (sf === 'unprinted') { if (!isUnprinted) return false; }
+        else if (sf === 'unstick') { if (!(r.stick_state === 'unstick' && !isUnprinted)) return false; }
+        else if (r.stick_state !== sf) return false;
+      }
+      if (s) {
+        var hay = (r.box_no + ' ' + r.order_no + ' ' + r.tracking_no + ' ' + r.carrier).toLowerCase();
+        if (hay.indexOf(s) < 0) return false;
+      }
+      return true;
+    });
+
+    $('stPending').textContent = rows.filter(function (r) { return r.print_state === 'pending'; }).length;
+    $('stPrinted').textContent = rows.filter(function (r) { return r.print_state === 'printed'; }).length;
+    $('stUnstick').textContent = rows.filter(function (r) { return r.stick_state === 'unstick' && (r.matched && r.print_state === 'printed'); }).length;
+    $('stSticked').textContent = rows.filter(function (r) { return r.stick_state === 'sticked'; }).length;
+    $('stSwap').textContent = rows.filter(function (r) { return r.stick_state === 'swap'; }).length;
+
+    var tbody = $('planTableBody');
+    if (!filtered.length) {
+      tbody.innerHTML = '<tr><td colspan="13"><div class="plan-empty">' +
+        '<span class="plan-empty-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></span>' +
+        '<p>' + (rows.length ? '没有符合筛选条件的箱号' : '暂无发货计划数据') + '</p>' +
+        '<span class="sub">' + (rows.length ? '试试调整关键词或状态筛选' : '从左侧选择柜号后点击「发货导入」') + '</span>' +
+        '</div></td></tr>';
+    } else {
+      tbody.innerHTML = filtered.map(function (r) {
+        var printText = r.matched ? (r.print_state === 'printed' ? '已打单' : '待打单') : '未匹配';
+        var printCls = r.matched ? (r.print_state === 'printed' ? 'status-delivered' : 'status-pending') : 'status-failed';
+        var isUnprinted = r.matched ? (r.print_state === 'pending') : true;
+        var stickText = isUnprinted ? '未出单' : r.stick_label;
+        var stickCls = isUnprinted ? 'no-label' : (r.stick_state === 'sticked' ? 'stick-done' : (r.stick_state === 'swap' ? 'swap-wait' : 'stick-wait'));
+        var acts = '<button type="button" class="link-btn" data-edit="' + r.idx + '">编辑</button>' +
+          '<button type="button" class="link-btn link-danger" data-remove="' + r.idx + '">删除</button>';
+        var checked = state.selectedBoxes.indexOf(r.box_no) >= 0 ? ' checked' : '';
+        return '<tr>' +
+          '<td><input type="checkbox" class="r-chk" data-chk="' + esc(r.box_no) + '"' + checked + ' /></td>' +
+          '<td class="mono"><a href="javascript:void(0)" class="box-link" data-detail="' + esc(r.box_no) + '">' + esc(r.box_no) + '</a></td>' +
+          '<td class="mono">' + esc(r.order_no || '—') + '</td>' +
+          '<td class="mono">' + esc(r.tracking_no || '—') + '</td>' +
+          '<td>' + esc(r.carrier || '—') + '</td>' +
+          '<td>' + esc(r.country || '—') + '</td>' +
+          '<td><span class="status-tag ' + printCls + '"><span class="dot"></span>' + esc(r.printText || printText) + '</span></td>' +
+          '<td><span class="status-tag ' + stickCls + '"><span class="dot"></span>' + esc(stickText) + '</span></td>' +
+          '<td>' + esc(r.sticker || '—') + '</td>' +
+          '<td class="mono">' + esc(r.stick_time || '—') + '</td>' +
+          '<td class="mono">' + esc(fmtShip(r.plan_ship_date || ((state.plan && state.plan.ship_date) || ''))) + '</td>' +
+          '<td class="mono">' + esc(fmtShip(r.print_deadline || ((state.plan && state.plan.print_deadline) || ''))) + '</td>' +
+          '<td><div class="cell-actions">' + acts + '</div></td>' +
+        '</tr>';
+      }).join('');
+    }
+
+    var chkAll = $('chkAll');
+    if (chkAll) {
+      var visBoxes = filtered.map(function (r) { return r.box_no; });
+      var selCount = visBoxes.filter(function (b) { return state.selectedBoxes.indexOf(b) >= 0; }).length;
+      chkAll.checked = visBoxes.length > 0 && selCount === visBoxes.length;
+      chkAll.indeterminate = selCount > 0 && selCount < visBoxes.length;
+    }
+
+    var sum = $('planSum');
+    if (sum) {
+      var matched = rows.filter(function (r) { return r.matched; }).length;
+      var selN = state.selectedBoxes.length;
+      sum.textContent = rows.length ? ('共 ' + rows.length + ' 箱 · 已匹配末端打单 ' + matched + ' 箱' + (matched < rows.length ? ' · 未匹配 ' + (rows.length - matched) + ' 箱' : '') + (selN ? ' · 已选 ' + selN + ' 箱' : '')) : '';
+    }
+
+  }
+
+  /* ---------- 事件 ---------- */
+  $('btnOpenImport').addEventListener('click', openImportDialog);
+  $('planSearch').addEventListener('input', function (e) { state.search = e.target.value.trim().toLowerCase(); render(); });
+  $('planPrintFilter').addEventListener('change', function (e) { state.printFilter = e.target.value; render(); });
+  $('planStickFilter').addEventListener('change', function (e) { state.stickFilter = e.target.value; render(); });
+
+  /* 左栏柜号点击：选中 + 预填弹框 */
+  $('containerList').addEventListener('click', function (e) {
+    var editIco = e.target.closest('[data-cedit]');
+    if (editIco) { e.preventDefault(); e.stopPropagation(); openWhDialog(editIco.getAttribute('data-cedit')); return; }
+    var del = e.target.closest('[data-del]');
+    if (del) {
+      e.preventDefault(); e.stopPropagation();
+      var cno = del.getAttribute('data-del');
+      if (!window.confirm('确定删除柜号 ' + cno + ' 吗？')) return;
+      CONTAINERS = CONTAINERS.filter(function (c) { return c.container_no !== cno; });
+      try { localStorage.setItem('xy_plan_deleted_containers', JSON.stringify(CONTAINERS.map(function (c) { return c.container_no; }))); } catch (e2) {}
+      if (state.selectedContainer === cno) {
+        state.selectedContainer = '';
+        if (state.plan && state.plan.container === cno) { state.plan = null; state.rows = []; }
+      }
+      renderContainerList();
+      render();
+      toast('已删除柜号 ' + cno, true);
+      return;
+    }
+    var item = e.target.closest('[data-cno]');
+    if (!item) return;
+    state.selectedContainer = item.getAttribute('data-cno');
+    renderContainerList();
+  });
+
+  /* 弹框按钮 */
+  $('pmClose').addEventListener('click', closeImportDialog);
+  $('pmCancel').addEventListener('click', closeImportDialog);
+  $('pmSubmit').addEventListener('click', doImport);
+  $('importModal').addEventListener('click', function (e) { if (e.target === this) closeImportDialog(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeImportDialog(); });
+
+  /* 右侧列表：编辑 / 删除 */
+  function findRow(idx) {
+    return (state.rows || []).filter(function (r) { return r.idx === Number(idx); })[0] || null;
+  }
+  function openEditDialog(idx) {
+    var row = findRow(idx);
+    if (!row) return;
+    state.editIdx = row.idx;
+    $('edBox').value = row.box_no || '';
+    $('edStick').value = row.stick_state === 'sticked' ? 'sticked' : 'unstick';
+    $('edUser').value = row.sticker || '';
+    $('edTime').value = row.stick_time ? String(row.stick_time).replace(' ', 'T').slice(0, 16) : '';
+    $('edShipTime').value = toInputDT(row.plan_ship_date) || '';
+    $('edPrintDeadline').value = toInputDT(row.print_deadline) || '';
+    var msg = $('edMsg'); if (msg) { msg.style.display = 'none'; msg.textContent = ''; }
+    $('editModal').hidden = false;
+    setTimeout(function () { try { $('edStick').focus(); } catch (e) {} }, 30);
+  }
+  function closeEditDialog() { var m = $('editModal'); if (m) m.hidden = true; state.editIdx = -1; }
+  function saveEditDialog() {
+    var row = findRow(state.editIdx);
+    if (!row) return closeEditDialog();
+    var stick = $('edStick').value === 'sticked' ? 'sticked' : 'unstick';
+    var user = $('edUser').value.trim();
+    var time = $('edTime').value ? $('edTime').value.replace('T', ' ') : '';
+    var shipTime = $('edShipTime').value ? fmtShip($('edShipTime').value) : '';
+    /* 标记为已贴单时，贴单人和贴单时间必填 */
+    var msg = $('edMsg');
+    if (stick === 'sticked' && (!user || !time)) {
+      if (msg) { msg.className = 'status-tag status-failed'; msg.style.display = 'inline-flex'; msg.textContent = '标记「已贴单」时，请填写贴单人和贴单时间'; }
+      return;
+    }
+    row.stick_state = stick;
+    row.stick_label = stick === 'sticked' ? '已贴单' : '待贴单';
+    row.sticker = stick === 'sticked' ? user : '';
+    row.stick_time = stick === 'sticked' ? time : '';
+    row.plan_ship_date = shipTime;
+    row.print_deadline = ($('edPrintDeadline') && $('edPrintDeadline').value) ? fmtShip($('edPrintDeadline').value) : '';
+    savePlan(); render(); closeEditDialog();
+    toast('已保存贴单信息', true);
+  }
+
+  $('planTableBody').addEventListener('click', function (e) {
+    var detailLink = e.target.closest('[data-detail]');
+    if (detailLink) { openDetailDialog(detailLink.getAttribute('data-detail')); return; }
+    var editBtn = e.target.closest('[data-edit]');
+    if (editBtn) { openEditDialog(editBtn.getAttribute('data-edit')); return; }
+    var delBtn = e.target.closest('[data-remove]');
+    if (delBtn) {
+      var row = findRow(delBtn.getAttribute('data-remove'));
+      if (!row) return;
+      if (!window.confirm('确定删除箱号 ' + row.box_no + ' 吗？')) return;
+      state.rows = (state.rows || []).filter(function (r) { return r.idx !== row.idx; });
+      if (state.plan) state.plan.rows = state.rows;
+      savePlan(); render();
+      toast('已删除箱号 ' + row.box_no, true);
+      return;
+    }
+  });
+
+  /* 编辑弹框按钮 */
+  $('detailClose').addEventListener('click', closeDetailDialog);
+  $('detailClose2').addEventListener('click', closeDetailDialog);
+  $('detailModal').addEventListener('click', function (e) { if (e.target === this) closeDetailDialog(); });
+  $('whClose').addEventListener('click', closeWhDialog);
+  $('whCancel').addEventListener('click', closeWhDialog);
+  $('whSave').addEventListener('click', saveWhDialog);
+  $('whModal').addEventListener('click', function (e) { if (e.target === this) closeWhDialog(); });
+  $('btnBatchSwap').addEventListener('click', openSwapDialog);
+  $('swapClose').addEventListener('click', closeSwapDialog);
+  $('swapCancel').addEventListener('click', closeSwapDialog);
+  $('swapConfirm').addEventListener('click', confirmSwap);
+  $('swapModal').addEventListener('click', function (e) { if (e.target === this) closeSwapDialog(); });
+  $('editClose').addEventListener('click', closeEditDialog);
+  $('editCancel').addEventListener('click', closeEditDialog);
+  $('editSave').addEventListener('click', saveEditDialog);
+  $('editModal').addEventListener('click', function (e) { if (e.target === this) closeEditDialog(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeDetailDialog(); closeEditDialog(); closeSwapDialog(); closeWhDialog(); closeImportDialog(); } });
+
+  /* ---------- 勾选 & 批量换单 ---------- */
+  $('chkAll').addEventListener('change', function () {
+    var checked = this.checked;
+    /* 只作用于当前筛选结果中可见的行 */
+    var visible = (state.rows || []).filter(function (r) {
+      var s = state.search, pf = state.printFilter, sf = state.stickFilter;
+      if (pf) {
+        if (pf === 'printed' && !(r.matched && r.print_state === 'printed')) return false;
+        if (pf === 'pending' && !(!r.matched || r.print_state !== 'printed')) return false;
+        if (pf === 'unmatched' && r.matched) return false;
+      }
+      if (sf) {
+        var isUnprinted = !(r.matched && r.print_state === 'printed');
+        if (sf === 'unprinted') { if (!isUnprinted) return false; }
+        else if (sf === 'unstick') { if (!(r.stick_state === 'unstick' && !isUnprinted)) return false; }
+        else if (r.stick_state !== sf) return false;
+      }
+      if (s) {
+        var hay = (r.box_no + ' ' + r.order_no + ' ' + r.tracking_no + ' ' + r.carrier).toLowerCase();
+        if (hay.indexOf(s) < 0) return false;
+      }
+      return true;
+    }).map(function (r) { return r.box_no; });
+    if (checked) {
+      visible.forEach(function (b) { if (state.selectedBoxes.indexOf(b) < 0) state.selectedBoxes.push(b); });
+    } else {
+      state.selectedBoxes = state.selectedBoxes.filter(function (b) { return visible.indexOf(b) < 0; });
+    }
+  });
+
+  $('planTableBody').addEventListener('change', function (e) {
+    var chk = e.target.closest('[data-chk]');
+    if (!chk) return;
+    var box = chk.getAttribute('data-chk');
+    if (chk.checked) { if (state.selectedBoxes.indexOf(box) < 0) state.selectedBoxes.push(box); }
+    else state.selectedBoxes = state.selectedBoxes.filter(function (b) { return b !== box; });
+    render();
+  });
+
+  function swapMsg(text, isErr) {
+    var el = $('swapMsg'); if (!el) return;
+    if (!text) { el.style.display = 'none'; return; }
+    el.className = 'status-tag ' + (isErr ? 'status-failed' : 'status-delivered');
+    el.style.display = 'inline-flex'; el.textContent = text;
+  }
+  function openSwapDialog() {
+    var boxSet = state.selectedBoxes;
+    var picked = (state.rows || []).filter(function (r) { return boxSet.indexOf(r.box_no) >= 0; });
+    if (!picked.length) { toast('请先勾选需要换单的箱号', false); return; }
+    $('swapDeadline').value = '';
+    $('swapWh').value = '海外仓';
+    var cnt = $('swapCount');
+    if (cnt) cnt.textContent = '已选 ' + picked.length + ' 个箱号';
+    swapMsg('');
+    $('swapModal').hidden = false;
+    setTimeout(function () { try { $('swapDeadline').focus(); } catch (e) {} }, 30);
+  }
+  function closeSwapDialog() { $('swapModal').hidden = true; }
+
+  async function confirmSwap() {
+    var boxSet = state.selectedBoxes.slice();
+    var picked = (state.rows || []).filter(function (r) { return boxSet.indexOf(r.box_no) >= 0; });
+    if (!picked.length) return closeSwapDialog();
+    var orderNos = [];
+    picked.forEach(function (r) { if (r.order_no && orderNos.indexOf(r.order_no) < 0) orderNos.push(r.order_no); });
+    var deadlineRaw = ($('swapDeadline') && $('swapDeadline').value) || '';
+    var deadline = deadlineRaw ? fmtShip(deadlineRaw) : '';
+    if (!deadline) { swapMsg('请填写换单截止时间', true); return; }
+    if (!orderNos.length) { swapMsg('所选箱号均未匹配到末端打单订单，无法换单', true); return; }
+
+    var btn = $('swapConfirm'); btn.disabled = true; btn.textContent = '正在换单…';
+    try {
+      /* 请求末端打单接口：重新申请运单号、承运商与面单 */
+      var resp = await fetch('/api/ship123/orders/reprint', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ order_nos: orderNos, box_nos: picked.map(function (r) { return r.box_no; }), deadline: deadline, prev: picked.map(function (r) { return { box_no: r.box_no, carrier: r.carrier, tracking_no: r.tracking_no }; }) })
+      }).then(function (r) { return r.json(); });
+
+      var items = (resp && resp.items) || [];
+      var byOrder = {};
+      items.forEach(function (it) { if (it && it.order_no) byOrder[it.order_no] = it; });
+
+      /* 兜底：接口未返回值时，本地也生成一套全新的承运商 + 运单号，保证两次换单结果不同 */
+      var FALLBACK_CARRIERS = ['DPD', 'UPS', 'FEDEX', 'DHL', 'GLS'];
+      var seed = Date.now();
+      var fbIdx = 0;
+
+      picked.forEach(function (r) {
+        var it = byOrder[r.order_no];
+        var newCarrier = it && it.carrier ? it.carrier : '';
+        var newTracking = it && it.tracking_no ? it.tracking_no : '';
+        if (!newCarrier) {
+          fbIdx += 1;
+          var pool = FALLBACK_CARRIERS.filter(function (c) { return c !== r.carrier; });
+          newCarrier = pool[(seed + fbIdx * 7) % pool.length] || pool[0];
+        }
+        /* 承运商：一定要换；若与旧值相同，轮换到下一个 */
+        if (newCarrier === r.carrier) {
+          fbIdx += 1;
+          var pool2 = FALLBACK_CARRIERS.filter(function (c) { return c !== r.carrier; });
+          newCarrier = pool2[(seed + fbIdx * 5) % pool2.length] || pool2[0];
+        }
+        if (!newTracking || newTracking === r.tracking_no) {
+          fbIdx += 1;
+          var tails = String(seed).slice(-6) + String(fbIdx).padStart(2, '0');
+          var pre = { DPD: '01455', UPS: '1Z88', FEDEX: '77', DHL: '0034', GLS: '99' }[newCarrier] || '01455';
+          newTracking = pre + tails;
+        }
+        r.prev_carrier = r.carrier || '';
+        r.prev_tracking_no = r.tracking_no || '';
+        r.swap_count = (r.swap_count || 0) + 1;
+        r.swap_time = fmtNow();
+        r.swap_deadline = deadline;
+        r.stick_warehouse = '海外仓';
+        r.swap_warehouse = '海外仓';
+        r.swap_by = (window.__XY_MOCK__ && window.__XY_MOCK__.me && (window.__XY_MOCK__.me.nickname || window.__XY_MOCK__.me.username)) || '当前操作人';
+        r.swap_by_name = r.swap_by;
+        r.carrier = newCarrier;
+        r.tracking_no = newTracking;
+        if (it && it.label_url) r.label_url = it.label_url;
+        if (it && it.label_name) r.label_name = it.label_name;
+        /* 所有被选中的箱号贴单状态 → 待换单 */
+        r.stick_state = 'swap';
+        r.stick_label = '待换单';
+        r.print_deadline = deadline;
+      });
+
+      state.selectedBoxes = [];
+      savePlan(); render(); closeSwapDialog();
+      toast('已换单 ' + picked.length + ' 箱，运单号与承运商已更换，贴单状态变为「待换单」', true);
+    } catch (e) {
+      swapMsg('批量换单失败：' + (e && e.message || e), true);
+    } finally {
+      btn.disabled = false; btn.textContent = '确认换单';
+    }
+  }
+
+  /* ---------- 柜号：编辑发货仓库 ---------- */
+  function openWhDialog(cno) {
+    var c = CONTAINERS.filter(function (x) { return x.container_no === cno; })[0];
+    if (!c) return;
+    state.whCno = cno;
+    $('whCno').value = cno;
+    var sel = $('whSel');
+    sel.innerHTML = WH_LIST.map(function (w) {
+      return '<option value="' + w + '"' + (w === whOf(c) ? ' selected' : '') + '>' + w + '</option>';
+    }).join('');
+    $('whShip').value = toInputDT(shipOf(c)) || '';
+    $('whDeadline').value = toInputDT(deadlineOf(c)) || '';
+    var msg = $('whMsg'); if (msg) { msg.style.display = 'none'; msg.textContent = ''; }
+    $('whModal').hidden = false;
+    setTimeout(function () { try { sel.focus(); } catch (e) {} }, 30);
+  }
+  function closeWhDialog() { $('whModal').hidden = true; state.whCno = ''; }
+  function saveWhDialog() {
+    var cno = state.whCno, wh = $('whSel').value;
+    if (!cno) return closeWhDialog();
+    if (!wh) { var m = $('whMsg'); if (m) { m.className = 'status-tag status-failed'; m.style.display = 'inline-flex'; m.textContent = '发货仓库为必填项，请选择发货仓库'; } return; }
+    WH_MAP[cno] = wh;
+    try { localStorage.setItem('xy_plan_container_wh', JSON.stringify(WH_MAP)); } catch (e) {}
+    var shipValRaw = ($('whShip') && $('whShip').value) || '';
+    var shipVal = shipValRaw ? fmtShip(shipValRaw) : '';
+    if (shipVal) { SHIP_MAP[cno] = shipVal; try { localStorage.setItem('xy_plan_container_ship', JSON.stringify(SHIP_MAP)); } catch (e) {} }
+    else { delete SHIP_MAP[cno]; try { localStorage.setItem('xy_plan_container_ship', JSON.stringify(SHIP_MAP)); } catch (e) {} }
+    var dlRaw = ($('whDeadline') && $('whDeadline').value) || '';
+    var dlVal = dlRaw ? fmtShip(dlRaw) : '';
+    if (dlVal) { DEADLINE_MAP[cno] = dlVal; try { localStorage.setItem('xy_plan_container_deadline', JSON.stringify(DEADLINE_MAP)); } catch (e) {} }
+    else { delete DEADLINE_MAP[cno]; try { localStorage.setItem('xy_plan_container_deadline', JSON.stringify(DEADLINE_MAP)); } catch (e) {} }
+    if (state.plan && state.plan.container === cno) {
+      state.plan.warehouse = wh;
+      if (dlVal) { state.plan.print_deadline = dlVal; (state.rows || []).forEach(function (r) { r.print_deadline = dlVal; }); }
+      savePlan();
+    }
+    renderContainerList(); closeWhDialog();
+    toast('柜号 ' + cno + ' 的发货仓库已改为「' + wh + '」', true);
+  }
+
+  /* ---------- 箱号详情 ---------- */
+  function openDetailDialog(boxNo) {
+    var r = (state.rows || []).filter(function (x) { return x.box_no === boxNo; })[0];
+    if (!r) return;
+    var printText = r.matched ? (r.print_state === 'printed' ? '已打单' : '待打单') : '未匹配';
+    var isUnprinted = r.matched ? (r.print_state === 'pending') : true;
+    var stickText = isUnprinted ? '未出单' : r.stick_label;
+    var base = [
+      ['箱号', r.box_no, true], ['订单号', r.order_no || '—', true], ['运单号', r.tracking_no || '—', true], ['承运商', r.carrier || '—', false],
+      ['国家', r.country || '—', false], ['打单状态', printText, false], ['贴单状态', stickText, false], ['贴单人', r.sticker || '—', false],
+      ['贴单时间', r.stick_time || '—', true], ['计划发货时间', fmtShip(r.plan_ship_date || ((state.plan && state.plan.ship_date) || '')), true],
+      ['打单截止时间', fmtShip(r.print_deadline || ((state.plan && state.plan.print_deadline) || '')), true], ['柜号', (state.plan && state.plan.container) || '—', true],
+      ['发货仓库', (state.plan && state.plan.warehouse) || '—', false], ['是否匹配末端订单', r.matched ? '已匹配' : '未匹配', false],
+      ['面单文件', r.label_name || '—', false]
+    ];
+    $('dtBase').innerHTML = base.map(function (it) {
+      return '<div class="dt-i"><span>' + esc(it[0]) + '</span><b' + (it[2] ? ' class="mono"' : '') + '>' + esc(it[1]) + '</b></div>';
+    }).join('');
+    var swap = [
+      ['换单人', r.swap_by || '—', false], ['换单仓库', r.swap_warehouse || r.stick_warehouse || '海外仓', false],
+      ['换单完成时间', r.swap_time || '—', true], ['换单截止时间', fmtShip(r.print_deadline || ((state.plan && state.plan.print_deadline) || '')), true],
+      ['换单次数', String(r.swap_count || 0), true], ['贴单状态', stickText, false],
+      ['换单前承运商', r.prev_carrier || '—', false], ['换单前运单号', r.prev_tracking_no || '—', true],
+      ['当前承运商', r.carrier || '—', false], ['当前运单号', r.tracking_no || '—', true]
+    ];
+    $('dtSwap').innerHTML = swap.map(function (it) {
+      return '<div class="dt-i"><span>' + esc(it[0]) + '</span><b' + (it[2] ? ' class="mono"' : '') + '>' + esc(it[1]) + '</b></div>';
+    }).join('');
+    $('detailModal').hidden = false;
+  }
+  function closeDetailDialog() { var m = $('detailModal'); if (m) m.hidden = true; }
+
+  /* ---------- 启动 ---------- */
+  loadPlan();
+  initImportDialog();
+  renderContainerList();
+  render();
+})();
+</script>
+
+<div id="toast"></div>
+</body>
+</html>

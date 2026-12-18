@@ -12,7 +12,7 @@
     user: {
       id: 1,
       company_id: 1,
-      company_name: '某国际国际物流',
+      company_name: '示例物流有限公司',
       display_name: '陈先生',
       username: 'admin',
       username_display: 'admin'
@@ -48,8 +48,8 @@
     return STAFF_COMPANIES.filter(function (c) { return c.id === id; })[0] || { name: '—', haiou_customer_id: '' };
   }
   var CITIES = [
-    ['Villemourie-sur-Tarn', 'Occitanie', 'Calle Ejemplo', '44', '9430'],
-    ['Barcelona', 'Cataluña', 'Calle Muestra', '15', '08001'],
+    ['Villemourie-sur-Tarn', 'Occitanie', 'Avenue DU FRONT DE SEINE', '44', '9430'],
+    ['Barcelona', 'Cataluña', 'Calle Mora', '15', '08001'],
     ['Madrid', 'Comunidad de Madrid', 'Calle de Juan Antón', '23', '28001'],
     ['Milano', 'Lombardia', 'Via Torino', '18', '20123'],
     ['Lyon', 'Auvergne-Rhône-Alpes', 'Rue de la République', '77', '69002']
@@ -151,6 +151,61 @@
     return STAFF_ORDERS;
   }
 
+  /* ---------- OMS 同行客户端（/peer）演示数据：线路 / 国家 / 收件地址 ---------- */
+  var OMS_LINES = [
+    { id: 'eu-rail-parcel', name: '中欧铁路集运散' },
+    { id: 'eu-rail-full', name: '中欧铁路集运整' },
+    { id: 'eu-truck', name: '卡航专线' }
+  ];
+  var OMS_COUNTRIES = [
+    { code: 'FR', name: '法国' }, { code: 'ES', name: '西班牙' },
+    { code: 'DE', name: '德国' }, { code: 'IT', name: '意大利' }
+  ];
+  var OMS_ADDRESSES = [
+    { id: 1, isDefault: true, countryName: '法国', province: 'Occitanie', city: 'Villemourie-sur-Tarn', district: '',
+      street: 'Avenue du Front', doorNo: '44', postcode: '9430', extra: '',
+      receiverName: '陈客', phone: '0033 6756849759', email: 'demo100@example.com', timezone: '' },
+    { id: 2, isDefault: false, countryName: '西班牙', province: 'Cataluña', city: 'Barcelona', district: '',
+      street: 'Calle Muestra', doorNo: '15', postcode: '08001', extra: '',
+      receiverName: '李梅', phone: '0034 612334455', email: 'demo112@example.com', timezone: '' },
+    { id: 3, isDefault: false, countryName: '意大利', province: 'Lombardia', city: 'Milano', district: '',
+      street: 'Via Torino', doorNo: '18', postcode: '20123', extra: '门铃按 3B',
+      receiverName: '王强', phone: '+39 333 445 6677', email: 'demo126@example.com', timezone: '' }
+  ];
+  /* 客户端的页签口径：待审核 / 打单中 / 已完成 */
+  function omsTabOf(o) {
+    var st = (o.haiouParcel || {}).stage;
+    if (st === 'packed') return 'printed';
+    if (st === 'in_storage') return 'packed';
+    return 'pending';
+  }
+  function omsOrders() {
+    return staffOrders().map(function (o) {
+      var wt = Number(o.weight) || 0;
+      return Object.assign({}, o, {
+        tab: omsTabOf(o),
+        chargeableWeight: wt ? Math.round(Math.max(wt, wt * 1.2) * 100) / 100 : null,
+        published: o.actual ? { warehouse: '已入仓' } : null
+      });
+    });
+  }
+  var OMS_CARRIER_CONTACTS = {
+    UPS: [
+      { country_cn: '法国', country_code: 'FR', phone: '+33 1 58 34 88 00', note: '偏远地区请转 2' },
+      { country_cn: '西班牙', country_code: 'ES', phone: '+34 900 10 34 10', note: '' }
+    ],
+    DPD: [
+      { country_cn: '德国', country_code: 'DE', phone: '+49 40 334 55 0', note: '工作日 8:00-18:00' },
+      { country_cn: '法国', country_code: 'FR', phone: '+33 1 40 05 55 55', note: '' }
+    ],
+    DHL: [
+      { country_cn: '意大利', country_code: 'IT', phone: '+39 02 27 61 81', note: '' }
+    ],
+    '菜鸟国际': [
+      { country_cn: '西班牙', country_code: 'ES', phone: '+34 910 00 12 34', note: '中文服务' }
+    ]
+  };
+
   function res(data) {
     var body = JSON.stringify(data === undefined ? {} : data);
     return {
@@ -251,6 +306,34 @@
         out.total = its.length; out.total_pages = pg.total_pages;
         return Promise.resolve(res(out));
       }
+      /* 批量换单：为订单重新生成运单号与面单（原型 mock） */
+      /* 批量换单：每次调用都重新申请，运单号与承运商均会更换（原型 mock） */
+      if (p === '/api/ship123/orders/reprint') {
+        var rq = {};
+        try { rq = JSON.parse((q && q.body) || '{}') || {}; } catch (e1) {}
+        var nos = rq.order_nos || [];
+        var items = (M.ship123Orders && M.ship123Orders.items) || [];
+        var CARRIER_POOL = ['DPD', 'UPS', 'FEDEX', 'DHL', 'GLS'];
+        var seq = 0;
+        var seed = Date.now();
+        var out = nos.map(function (no, i) {
+          var o = items.filter(function (x) { return x.order_no === no; })[0] || { order_no: no };
+          seq += 1;
+          var tail = String(seed).slice(-6) + String(i + 1).padStart(2, '0');
+          var carrier = CARRIER_POOL[(seed + i * 3) % CARRIER_POOL.length];
+          var pre = { DPD: '01455', UPS: '1Z88', FEDEX: '77', DHL: '0034', GLS: '99' }[carrier] || '01455';
+          var tracking = pre + tail;
+          return {
+            order_no: no,
+            carrier: carrier,
+            tracking_no: tracking,
+            label_url: '/mock-label/' + no + '-' + tail + '.pdf',
+            label_name: 'label-' + no + '.pdf',
+            reprint_at: new Date().toISOString()
+          };
+        });
+        return Promise.resolve(res({ code: 200, message: 'ok', items: out }));
+      }
       if (p === '/api/ship123/products') return Promise.resolve(res(M.ship123Products || { items: [] }));
       if (p === '/api/ship123/stats') return Promise.resolve(res(M.ship123Stats || {}));
       if (p === '/api/ship123/vendors') return Promise.resolve(res([{ code: 'shipos', name: 'ShipOS' }]));
@@ -274,12 +357,71 @@
       if (p === '/api/peer/session') return Promise.resolve(res(SESSION));
       if (p === '/api/peer/me') return Promise.resolve(res(SESSION.user));
       if (p === '/api/peer/catalog') return Promise.resolve(res({ routes: STAFF_ROUTES, warehouses: [{ id: 1, name: '青田仓' }, { id: 2, name: '深圳仓' }] }));
-      if (p === '/api/peer/orders') return Promise.resolve(res({ orders: [], total: 0, page: 1, pageSize: 50 }));
-      if (p === '/api/peer/haiou/lines') return Promise.resolve(res({ lines: [] }));
-      if (p === '/api/peer/haiou/countries') return Promise.resolve(res({ countries: [] }));
 
       if (p === '/api/agents') return Promise.resolve(res([]));
       if (p === '/api/admins') return Promise.resolve(res([]));
+      /* ---------- OMS 同行客户端（/peer） ---------- */
+      if (p === '/api/peer/haiou/lines') return Promise.resolve(res({ lines: OMS_LINES }));
+      if (p === '/api/peer/haiou/countries') return Promise.resolve(res({ countries: OMS_COUNTRIES }));
+      if (p === '/api/peer/haiou/addresses') {
+        var addrUser = q.userId ? OMS_ADDRESSES : OMS_ADDRESSES;
+        return Promise.resolve(res({ addresses: addrUser }));
+      }
+      if (p === '/api/peer/orders') {
+        var omsAll = omsOrders();
+        var tab = q.status || '';
+        var kw = (q.search || '').toLowerCase();
+        var omsList = omsAll.filter(function (o) {
+          if (tab && o.tab !== tab) return false;
+          if (kw) {
+            var hay = (o.reference + ' ' + (o.recipient || '') + ' ' + ((o.haiouParcel || {}).waybillNo || '') + ' ' + (o.city || '')).toLowerCase();
+            if (hay.indexOf(kw) < 0) return false;
+          }
+          return true;
+        });
+        var pgOms = paginate(omsList, q, 50);
+        var countTab = function (k) { return omsAll.filter(function (o) { return o.tab === k; }).length; };
+        return Promise.resolve(res({
+          orders: pgOms.items,
+          pagination: {
+            total: pgOms.total, page: pgOms.page, pages: pgOms.total_pages, pageSize: pgOms.page_size,
+            hasPrevious: pgOms.page > 1, hasNext: pgOms.page < pgOms.total_pages
+          },
+          stats: {
+            all: omsAll.length,
+            waiting: countTab('pending'), packed: countTab('packed'), completed: countTab('printed'),
+            pending: countTab('pending'), received: countTab('printed')
+          }
+        }));
+      }
+      var mOmsOrder = p.match(/^\/api\/peer\/orders\/([^\/]+)$/);
+      if (mOmsOrder) {
+        var omsOne = omsOrders().filter(function (o) { return String(o.id) === mOmsOrder[1]; })[0];
+        return Promise.resolve(omsOne ? res({ order: omsOne }) : notFound('预报不存在'));
+      }
+      if (p === '/api/peer/tools/carrier-contacts') return Promise.resolve(res({ contacts: OMS_CARRIER_CONTACTS }));
+      if (p === '/api/peer/tools/remote-check') {
+        var pc = (q.postcode || '').replace(/\s/g, '');
+        var remote = /^(20|35|48|52|98)/.test(pc) || pc.slice(-2) === '99';
+        return Promise.resolve(res({
+          country: q.country || '', postcode: q.postcode || '',
+          available: true, has_data: true, is_remote: remote,
+          remote_carriers: remote ? ['UPS', 'DPD'] : [],
+          message: remote ? '' : '查询结果以当前承运商偏远邮编资料为依据。'
+        }));
+      }
+      if (p === '/api/peer/tools/outbound-plan') {
+        var pm = q.month || '2026-11';
+        var days = ['02', '05', '09', '13', '17', '21', '25', '28'];
+        var items = [];
+        days.forEach(function (d, i) {
+          items.push({ date: pm + '-' + d, route: i % 3 === 0 ? 'rail' : (i % 3 === 1 ? 'sea' : 'air') });
+          if (i % 2 === 0) items.push({ date: pm + '-' + d, route: 'truck' });
+          if (i % 4 === 0) items.push({ date: pm + '-' + d, route: 'air_economy' });
+        });
+        return Promise.resolve(res({ available: true, month: pm, items: items, route_date_labels: { truck: '卡航发车' } }));
+      }
+
       /* 同行预报与集包（员工工作台 /peer/staff） */
       if (p === '/api/peer/staff/session') {
         return Promise.resolve(res({ user: { id: 1, display_name: '陈先生', role: 'admin', username: 'staff' }, csrf_token: 'proto-csrf-token' }));
@@ -330,6 +472,19 @@
 
       console.warn('[Mock] 未匹配 GET ' + p + ' → []');
       return Promise.resolve(res([]));
+    }
+
+    /* OMS 客户端：按单号批量查询 */
+    if (p === '/api/peer/orders/query') {
+      var qp = {};
+      try { qp = JSON.parse((opts && opts.body) || '{}'); } catch (e) { qp = {}; }
+      var refs = (qp.references || []).map(function (x) { return String(x).trim(); });
+      var hit = omsOrders().filter(function (o) { return refs.indexOf(o.reference) >= 0; });
+      return Promise.resolve(res({
+        orders: hit,
+        pagination: { total: hit.length, page: 1, pages: 1, pageSize: 50, hasPrevious: false, hasNext: false },
+        stats: { all: hit.length, waiting: hit.filter(function (o) { return o.tab === 'pending'; }).length, packed: hit.filter(function (o) { return o.tab === 'packed'; }).length, completed: hit.filter(function (o) { return o.tab === 'printed'; }).length }
+      }));
     }
 
     /* 编辑包裹预报：只改预报字段，不动海鸥 / 实测资料 */
