@@ -26,7 +26,7 @@
   }
   .wh-filters input[type="text"] { width: 210px; }
   .wh-filters input:focus, .wh-filters select:focus { border-color: var(--primary); }
-  .wh-filters .acts { display: flex; gap: 8px; margin-left: auto; }
+  .wh-filters .acts { display: flex; gap: 8px; margin-left: 0; }
 
   .wh-card {
     background: var(--card); border: 1px solid var(--card-border);
@@ -191,9 +191,9 @@
           <div class="fi"><label id="pkDateLabel">更新时间从</label><input type="date" id="pkD1" /></div>
           <div class="fi"><label>至</label><input type="date" id="pkD2" /></div>
           <div class="acts">
-            <button class="btn btn-ghost" data-export="1">导出</button>
             <button class="btn btn-primary-solid" data-query="pk">查询</button>
             <button class="btn btn-ghost" data-reset="pk">重置</button>
+            <button class="btn btn-ghost" data-export="1">导出</button>
           </div>
         </div>
         <div class="wh-card">
@@ -217,9 +217,9 @@
           <div class="fi"><label>移仓时间从</label><input type="date" id="mvD1" /></div>
           <div class="fi"><label>至</label><input type="date" id="mvD2" /></div>
           <div class="acts">
-            <button class="btn btn-ghost" data-export="1">导出</button>
             <button class="btn btn-primary-solid" data-query="mv">查询</button>
             <button class="btn btn-ghost" data-reset="mv">重置</button>
+            <button class="btn btn-ghost" data-export="1">导出</button>
           </div>
         </div>
         <div class="wh-card">
@@ -248,9 +248,9 @@
           <div class="fi"><label>时间从</label><input type="date" id="rdD1" /></div>
           <div class="fi"><label>至</label><input type="date" id="rdD2" /></div>
           <div class="acts">
-            <button class="btn btn-ghost" data-export="1">导出</button>
             <button class="btn btn-primary-solid" data-query="rd">查询</button>
             <button class="btn btn-ghost" data-reset="rd">重置</button>
+            <button class="btn btn-ghost" data-export="1">导出</button>
           </div>
         </div>
         <div class="wh-tabs" id="roundTabs" style="margin-bottom: 12px"></div>
