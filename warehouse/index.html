@@ -318,12 +318,12 @@
 <script>
 /* ================= 数据 ================= */
 const WAREHOUSES = [
-  { name: '青源仓', code: 'QY', type: '自营仓', prov: '广东省', city: '深圳市', addr: '宝安区福永街道桥头社区凤塘大道 12 号', owner: '廖晓杰', depts: ['仓储部', '操作部'], enabled: true },
-  { name: '派力仓', code: 'PL', type: '合作仓', prov: '广东省', city: '深圳市', addr: '龙岗区坂田街道雪岗路 8 号', owner: '陈志强', depts: ['仓储部'], enabled: true },
-  { name: '银羽仓', code: 'YY', type: '自营仓', prov: '广东省', city: '东莞市', addr: '虎门镇北栅工业区 3 栋', owner: '李海峰', depts: ['仓储部', '质检部'], enabled: true },
-  { name: '福永仓', code: 'FY', type: '合作仓', prov: '广东省', city: '深圳市', addr: '宝安区福永街道兴围社区 5 号', owner: '王敏', depts: ['操作部'], enabled: true },
-  { name: '西安仓', code: 'XA', type: '门店', prov: '陕西省', city: '西安市', addr: '雁塔区科技路 25 号 2 层', owner: '赵磊', depts: ['门店运营'], enabled: true },
-  { name: '广州门店', code: 'GZ', type: '门店', prov: '广东省', city: '广州市', addr: '白云区机场路 18 号', owner: '周婷', depts: ['门店运营'], enabled: false }
+  { name: '青源仓', code: 'QY', type: '自营仓', prov: '广东省', city: '深圳市', addr: 'Calle Ejemplo 10, 1º', owner: '廖晓杰', depts: ['仓储部', '操作部'], enabled: true },
+  { name: '派力仓', code: 'PL', type: '合作仓', prov: '广东省', city: '深圳市', addr: 'Avenida Demostración 17, 2º', owner: '陈志强', depts: ['仓储部'], enabled: true },
+  { name: '银羽仓', code: 'YY', type: '自营仓', prov: '广东省', city: '东莞市', addr: 'Calle Muestra 24, 3º', owner: '李海峰', depts: ['仓储部', '质检部'], enabled: true },
+  { name: '福永仓', code: 'FY', type: '合作仓', prov: '广东省', city: '深圳市', addr: 'Ronda Prototipo 31, 4º', owner: '王敏', depts: ['操作部'], enabled: true },
+  { name: '西安仓', code: 'XA', type: '门店', prov: '陕西省', city: '西安市', addr: 'Calle Modelo 38, 5º', owner: '赵磊', depts: ['门店运营'], enabled: true },
+  { name: '广州门店', code: 'GZ', type: '门店', prov: '广东省', city: '广州市', addr: 'Calle Ejemplo 45, 6º', owner: '周婷', depts: ['门店运营'], enabled: false }
 ];
 
 const STAFF = {
@@ -959,9 +959,13 @@ function setView(v) {
   if (v === 'whs') renderWhs();
   /* 同步地址栏参数，便于刷新保持 & 侧边菜单高亮匹配 */
   try {
-    var nextUrl = window.location.pathname + '?view=' + v;
-    window.history.replaceState(null, '', nextUrl);
-  } catch (e) { /* file:// 下部分浏览器会拒绝，忽略即可 */ }
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ __view: v }, '*');
+    } else if (window.location.protocol !== 'file:' && window.location.pathname.indexOf('/warehouse/') >= 0) {
+      var nextUrl = window.location.pathname + '?view=' + v;
+      window.history.replaceState(null, '', nextUrl);
+    }
+  } catch (e) { /* 忽略地址栏同步失败 */ }
 }
 
 /* ================= 事件 ================= */
@@ -1056,10 +1060,18 @@ $('#mvTo').insertAdjacentHTML('beforeend', WAREHOUSES.map(w => `<option>${esc(w.
   var allow = ['pkgs', 'moves', 'rounds', 'whs'];
   var v = 'pkgs';
   try {
-    var m = /[?&]view=([a-z]+)/.exec(window.location.search);
+    var srcQ = window.location.search || (window.__innerQuery || '');
+    var m = /[?&]view=([a-z]+)/.exec(srcQ);
     if (m && allow.indexOf(m[1]) >= 0) v = m[1];
   } catch (e) {}
   setView(v);
+  /* 单文件版：外层 iframe 可通过 __target 消息切换视图 */
+  window.addEventListener('message', function (e) {
+    var d = e.data || {};
+    if (d && typeof d.__target === 'string' && allow.indexOf(d.__target) >= 0 && d.__target !== curView) {
+      setView(d.__target);
+    }
+  });
 })();
 renderCounts();
 </script>
