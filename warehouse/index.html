@@ -598,7 +598,7 @@ function renderPkgs() {
     cells.push(`<td>${esc(opOfPkg(p))}</td>`);
     if (c.timeLabel) cells.push(`<td class="mono">${esc(p.tm)}</td>`);
     cells.push(`<td class="wh-note" title="${esc(remarkOf(p))}">${esc(remarkOf(p))}</td>`);
-    cells.push('<td class="c"><button class="btn btn-sm btn-ghost" data-detail="' + p.no + '">明细</button></td>');
+    cells.push('<td class="c"><button class="btn btn-sm btn-ghost" data-detail="' + p.no + '">详情</button></td>');
     return `<tr>${cells.join('')}</tr>`;
   }).join('') : emptyRow(cols, '没有符合条件的包裹，试试放宽筛选条件');
   $('#pkgSum').textContent = `匹配 ${list.length} 件 · 已入库 ${list.filter(p => p.st === '已入库').length} 件 · 移仓中 ${list.filter(p => p.st === '移仓中').length} 件（共 ${PKGS.length} 件）`;
@@ -655,7 +655,7 @@ function renderMoves() {
       <td>${esc(meta.operator)}</td>
       <td class="mono">${esc(m.tm)}</td>
       <td class="wh-note" title="${esc(meta.remark)}">${esc(meta.remark)}</td>
-      <td class="c"><button class="btn btn-sm btn-ghost" data-move-view="${m.no}">查看</button></td>
+      <td class="c"><button class="btn btn-sm btn-ghost" data-move-view="${m.no}">详情</button></td>
     </tr>`;
   }).join('') : emptyRow(15, '没有符合条件的移仓单');
   $('#moveSum').textContent = `匹配 ${list.length} 张移仓单 · 共 ${list.reduce((a, m) => a + m.count, 0)} 件${f.kw || f.from !== 'all' || f.to !== 'all' || f.type !== 'all' || f.mtype !== 'all' || f.d1 || f.d2 ? ' · 已按筛选条件过滤' : ''}`;
@@ -739,7 +739,7 @@ function renderRounds() {
       <td>${esc(r.operator)}</td>
       <td class="mono">${esc(r.tm)}</td>
       <td>${tag(r.st)}</td>
-      <td class="c"><button class="btn btn-sm btn-ghost" data-move-view="${r.no}">明细</button></td>
+      <td class="c"><button class="btn btn-sm btn-ghost" data-move-view="${r.no}">详情</button></td>
     </tr>`).join('') : emptyRow(11, '没有符合条件的移仓班次');
   } else {
     $('#rdHead').innerHTML = '<tr><th>发运单号</th><th>预报仓库</th><th>类型</th><th class="c">订单数</th><th class="c">包裹数</th><th class="c">箱数</th><th>操作人</th><th>预报时间</th><th>状态</th><th class="c">操作</th></tr>';
@@ -753,7 +753,7 @@ function renderRounds() {
       <td>${esc(r.operator)}</td>
       <td class="mono">${esc(r.tm)}</td>
       <td>${tag(r.st)}</td>
-      <td class="c"><button class="btn btn-sm btn-ghost" data-detail="${r.link}">明细</button></td>
+      <td class="c"><button class="btn btn-sm btn-ghost" data-detail="${r.link}">详情</button></td>
     </tr>`).join('') : emptyRow(10, '没有符合条件的预报班次');
   }
   $('#rdSub').textContent = `匹配 ${list.length} 个${rdTab === 'move' ? '移仓' : '预报'}班次 · 覆盖 ${sum('orders')} 单 / ${sum('pkgs')} 包裹 / ${sum('boxes')} 箱`;
