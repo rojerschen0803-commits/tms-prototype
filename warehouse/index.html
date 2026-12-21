@@ -182,7 +182,7 @@
           <div class="fi"><label>关键词</label><input type="text" id="pkKw" placeholder="搜索包裹订单号 / 发运单号 / 客户ID" style="width: 250px" /></div>
           <div class="fi"><label>状态</label>
             <select id="pkSt"><option value="all">全部状态</option>
-              <option>待入库</option><option>已入库</option><option>移仓中</option>
+              <option>待签收</option><option>已入库</option><option>移仓中</option>
               <option>待发货</option><option>发货中</option><option>已完成</option><option>异常件</option>
             </select>
           </div>
@@ -357,11 +357,11 @@ const PKGS = [
   { no: '332860638', cid: 'IX100905', type: '散包', qty: '1 件', st: '已入库', wh: '西安仓', loc: 'B-02-02', moveNo: '', tm: '2026-11-19 15:24', trace: [['2026-11-19 15:24', '西安仓', '目的仓签收入库', '移仓单 MY20261116004 完成，货位 B-02-02']] },
   { no: '332862017', cid: 'IX101033', type: '散包', qty: '1 件', st: '已入库', wh: '派力仓', loc: 'C-01-01', moveNo: '', tm: '2026-11-18 11:08', trace: [['2026-11-18 11:08', '派力仓', '扫码入库', '自动落位 C-01-01']] },
   { no: '332848227', cid: 'IX101101', type: '散包', qty: '1 件', st: '已入库', wh: '派力仓', loc: 'C-01-02', moveNo: '', tm: '2026-11-18 11:12', trace: [['2026-11-18 11:12', '派力仓', '扫码入库', '自动落位 C-01-02']] },
-  { no: '332900001', cid: 'IX101220', type: '散包', qty: '1 件', st: '待入库', wh: '青源仓', loc: '', moveNo: '', tm: '2026-11-20 08:50', trace: [['2026-11-20 08:50', '青源仓', '预报入库', '客户 IX101220 预报，等待到仓']] },
-  { no: '332900002', cid: 'IX101220', type: '散包', qty: '1 件', st: '待入库', wh: '青源仓', loc: '', moveNo: '', tm: '2026-11-20 08:52', trace: [['2026-11-20 08:52', '青源仓', '预报入库', '客户 IX101220 预报，等待到仓']] },
-  { no: '332900003', cid: 'IX101318', type: '整票', qty: '2 箱', st: '待入库', wh: '青源仓', loc: '', moveNo: '', tm: '2026-11-20 09:05', trace: [['2026-11-20 09:05', '青源仓', '预报入库', '整票两箱，等待到仓']] },
-  { no: '332900011', cid: 'IX101402', type: '散包', qty: '1 件', st: '待入库', wh: '派力仓', loc: '', moveNo: '', tm: '2026-11-20 09:40', trace: [['2026-11-20 09:40', '派力仓', '预报入库', '等待到仓']] },
-  { no: '332900012', cid: 'IX101455', type: '散包', qty: '1 件', st: '待入库', wh: '银羽仓', loc: '', moveNo: '', tm: '2026-11-20 10:11', trace: [['2026-11-20 10:11', '银羽仓', '预报入库', '等待到仓']] },
+  { no: '332900001', cid: 'IX101220', type: '散包', qty: '1 件', st: '待签收', wh: '青源仓', loc: '', moveNo: '', tm: '2026-11-20 08:50', trace: [['2026-11-20 08:50', '青源仓', '预报入库', '客户 IX101220 预报，等待到仓']] },
+  { no: '332900002', cid: 'IX101220', type: '散包', qty: '1 件', st: '待签收', wh: '青源仓', loc: '', moveNo: '', tm: '2026-11-20 08:52', trace: [['2026-11-20 08:52', '青源仓', '预报入库', '客户 IX101220 预报，等待到仓']] },
+  { no: '332900003', cid: 'IX101318', type: '整票', qty: '2 箱', st: '待签收', wh: '青源仓', loc: '', moveNo: '', tm: '2026-11-20 09:05', trace: [['2026-11-20 09:05', '青源仓', '预报入库', '整票两箱，等待到仓']] },
+  { no: '332900011', cid: 'IX101402', type: '散包', qty: '1 件', st: '待签收', wh: '派力仓', loc: '', moveNo: '', tm: '2026-11-20 09:40', trace: [['2026-11-20 09:40', '派力仓', '预报入库', '等待到仓']] },
+  { no: '332900012', cid: 'IX101455', type: '散包', qty: '1 件', st: '待签收', wh: '银羽仓', loc: '', moveNo: '', tm: '2026-11-20 10:11', trace: [['2026-11-20 10:11', '银羽仓', '预报入库', '等待到仓']] },
   { no: '332955101', cid: 'IX100238', type: '散包', qty: '1 件', st: '移仓中', from: '青源仓', to: '西安仓', wh: '西安仓', loc: '', moveNo: 'MY20261118001', tm: '2026-11-18 10:20', eta: '2026-11-21 18:00', trace: [['2026-11-18 10:20', '青源仓', '发起移仓 → 西安仓', '移仓单 MY20261118001，批量 3 件，中转移仓']] },
   { no: '332955102', cid: 'IX100238', type: '散包', qty: '1 件', st: '移仓中', from: '青源仓', to: '西安仓', wh: '西安仓', loc: '', moveNo: 'MY20261118001', tm: '2026-11-18 10:20', eta: '2026-11-21 18:00', trace: [['2026-11-18 10:20', '青源仓', '发起移仓 → 西安仓', '移仓单 MY20261118001，批量 3 件，中转移仓']] },
   { no: '332955103', cid: 'IX100238', type: '整票', qty: '2 箱', st: '移仓中', from: '青源仓', to: '西安仓', wh: '西安仓', loc: '', moveNo: 'MY20261118001', tm: '2026-11-18 10:20', eta: '2026-11-21 18:00', trace: [['2026-11-18 10:20', '青源仓', '发起移仓 → 西安仓', '移仓单 MY20261118001，批量 3 件，中转移仓']] },
@@ -427,7 +427,7 @@ const TREND = [
 
 /* ================= 状态 ================= */
 const ST_CLASS = {
-  '待入库': 'status-pending', '已入库': 'status-online', '移仓中': 'status-transit',
+  '待签收': 'status-pending', '已入库': 'status-online', '移仓中': 'status-transit',
   '待发货': 'status-released', '发货中': 'status-intransit', '已完成': 'status-delivered',
   '异常件': 'status-abnormal', '已签收': 'status-online', '已退回': 'status-clearing',
   '待签收': 'status-transit', '运输中': 'status-transit', '进行中': 'status-transit', '已取消': 'status-pending'
@@ -482,7 +482,7 @@ function pkgBoxes(p) { return p.type === '整票' ? qtyNum(p) : (qtyNum(p) >= 2 
 function tnOf(p) {
   const hit = ((p.trace || []).map(t => t[3] || '').join(' ')).match(/\b(SF|YT|YD|ZT)\d{8,}\b/);
   if (hit) return hit[0];
-  const pre = p.st === '待入库' ? 'YT' : (p.st === '已入库' ? 'SF' : (p.st === '待发货' || p.st === '发货中' ? 'YD' : 'ZT'));
+  const pre = p.st === '待签收' ? 'YT' : (p.st === '已入库' ? 'SF' : (p.st === '待发货' || p.st === '发货中' ? 'YD' : 'ZT'));
   return pre + '2611046' + String(100000 + (hv(p.no) % 800000));
 }
 function fcTmOf(p) {
@@ -495,7 +495,7 @@ function opOfPkg(p) {
   return m ? m[1] : opOf(p.no);
 }
 const PKG_REMARK = {
-  '待入库': ['到仓待扫描登记', '—', '客户要求加固包装'],
+  '待签收': ['到仓待扫描登记', '—', '客户要求加固包装'],
   '已入库': ['—', '中转仓，优先安排移仓', '客户要求加固包装，已备注仓库'],
   '移仓中': ['在途运输，客户已告知时效', '客户加急'],
   '待发货': ['已装车出库，未发货', '法国专线，带电产品'],
@@ -520,7 +520,7 @@ function pkgFiltered() {
     if (f.st !== 'all' && p.st !== f.st) return false;
     if (f.type !== 'all' && p.type !== f.type) return false;
     if (f.wh !== 'all' && p.wh !== f.wh && p.from !== f.wh) return false;
-    const dateField = f.st === '待入库' ? fcTmOf(p) : p.tm;
+    const dateField = f.st === '待签收' ? fcTmOf(p) : p.tm;
     if (!inRange(dateField, f.d1, f.d2)) return false;
     if (f.kw) {
       const hay = `${p.no} ${p.cid} ${p.loc || ''} ${p.wh} ${p.from || ''} ${p.to || ''} ${tnOf(p)}`.toLowerCase();
@@ -532,19 +532,19 @@ function pkgFiltered() {
 /* 列口径随状态 tab 变化，与智体原型一致 */
 function pkgColDef(st) {
   return {
-    noLabel: st === '待入库' ? '预报包裹订单号' : '包裹订单号',
-    whLabel: st === '待入库' ? '预报仓库' : (st === '移仓中' ? '起运仓' : '所在仓库'),
+    noLabel: st === '待签收' ? '预报包裹订单号' : '包裹订单号',
+    whLabel: st === '待签收' ? '预报仓库' : (st === '移仓中' ? '起运仓' : '所在仓库'),
     showTo: st === '移仓中',
     showMt: st === '移仓中',
     showLoc: st === '已入库',
     tnLabel: st === '移仓中' ? '移仓编号' : '发运单号',
-    showFc: st === 'all' || st === '待入库' || st === '已入库',
-    timeLabel: st === '待入库' ? '' : (st === '已入库' ? '入库时间' : (st === '移仓中' ? '移仓时间' : '更新时间'))
+    showFc: st === 'all' || st === '待签收' || st === '已入库',
+    timeLabel: st === '待签收' ? '' : (st === '已入库' ? '入库时间' : (st === '移仓中' ? '移仓时间' : '更新时间'))
   };
 }
 function renderPkgs() {
-  /* 状态 tab 行：全部 / 待入库 / 已入库 / 移仓中 / 待发货 / 发货中 / 已完成 / 异常件 */
-  const pkgTabs = ['全部', '待入库', '已入库', '移仓中', '待发货', '发货中', '已完成', '异常件'];
+  /* 状态 tab 行：全部 / 待签收 / 已入库 / 移仓中 / 待发货 / 发货中 / 已完成 / 异常件 */
+  const pkgTabs = ['全部', '待签收', '已入库', '移仓中', '待发货', '发货中', '已完成', '异常件'];
   const curSt = (F.pk && F.pk.st) || 'all';
   const tabsEl = $('#pkgTabs');
   if (tabsEl) {
@@ -555,8 +555,8 @@ function renderPkgs() {
     }).join('');
   }
 
-  /* 日期筛选标签随状态 tab 变化：待入库=预报时间、已入库=入库时间、移仓中=移仓时间、其余=更新时间 */
-  const DATE_LABEL = { '待入库': '预报时间从', '已入库': '入库时间从', '移仓中': '移仓时间从' };
+  /* 日期筛选标签随状态 tab 变化：待签收=预报时间、已入库=入库时间、移仓中=移仓时间、其余=更新时间 */
+  const DATE_LABEL = { '待签收': '预报时间从', '已入库': '入库时间从', '移仓中': '移仓时间从' };
   const dateLab = $('#pkDateLabel');
   if (dateLab) dateLab.textContent = DATE_LABEL[curSt] || '更新时间从';
 
@@ -678,7 +678,7 @@ function moveRoundRows() {
 function fcRoundRows() {
   const map = {};
   const order = [];
-  PKGS.filter(p => p.st === '待入库').forEach(p => {
+  PKGS.filter(p => p.st === '待签收').forEach(p => {
     const tn = tnOf(p);
     if (!map[tn]) {
       map[tn] = { no: tn, wh: p.wh, types: [], orders: 0, pkgs: 0, boxes: 0, operator: opOfPkg(p), tm: fcTmOf(p), st: '运输中', link: p.no };
